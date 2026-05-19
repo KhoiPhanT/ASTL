@@ -1,0 +1,34 @@
+# Smoke test — float32, D=256, verify pipeline end-to-end
+# Validates: data loading → teacher → student → loss → grad → optimizer
+
+model:
+  n_layer: 2
+  n_embd: 256
+  ffn_ratio: 4
+  ctx_len: 32
+  vocab_size: 50277
+
+teacher:
+  weights: sandbox/weights/SpikeGPT-216M.pth
+  n_layer: 18
+  n_embd: 768
+
+distill:
+  alpha: 0.7
+  temperature: 4.0
+
+train:
+  optimizer: adafactor
+  precision: float32
+  batch_size: 1
+  tbptt_chunk: auto
+  max_steps: 25
+  lr: 3.0e-4
+  warmup_steps: 3
+  eval_every: 5
+  checkpoint_dir: artifacts/checkpoints/smoke_test/
+
+data:
+  dataset: wikitext-2-raw-v1
+  max_length: 32
+  tokenizer: gpt2

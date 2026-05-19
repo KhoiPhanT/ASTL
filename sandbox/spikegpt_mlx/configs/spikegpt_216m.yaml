@@ -1,0 +1,14 @@
+name: spikegpt_216m
+weights_pth: weights/SpikeGPT-216M.pth
+weights_safetensors: weights/SpikeGPT-216M.safetensors
+n_layer: 18
+n_embd: 768
+ctx_len: 1024
+vocab_size: 50277
+rwkv_rescale_layer: 6
+float_mode: fp32
+
+equivalence:
+  prompt: "Prehistoric humans painted animals on cave walls. Scientists believe that"
+  atol: 1.0e-5
+  rtol: 1.0e-5

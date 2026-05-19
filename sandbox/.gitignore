@@ -1,0 +1,7 @@
+weights/*.pth
+SpikeGPT/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+logs/

@@ -1,0 +1,24 @@
+name: baseline_18l_mps
+model_name: SpikeGPT-216M
+weights_path: weights/SpikeGPT-216M.pth
+n_layer: 18
+n_embd: 768
+ctx_len: 1024
+vocab_size: 50277
+# Cộng đồng RWKV (ChatRWKV #65): ưu tiên mps fp32 trên Apple Silicon
+run_device: mps
+float_mode: fp32
+rwkv_rescale_layer: 6
+
+tokenizer:
+  mode: pile
+  files:
+    - 20B_tokenizer.json
+    - 20B_tokenizer.json
+
+generation:
+  context: "Prehistoric humans painted animals on cave walls. Scientists believe that"
+  length_per_trial: 150
+  temperature: 1.0
+  top_p: 0.7
+  top_p_newline: 0.9

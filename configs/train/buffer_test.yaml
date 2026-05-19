@@ -1,0 +1,33 @@
+# Test config — 40 steps to verify Metal buffer fix
+model:
+  n_layer: 6
+  n_embd: 6144
+  ffn_ratio: 4
+  ctx_len: 128
+  vocab_size: 50277
+
+teacher:
+  weights: sandbox/weights/SpikeGPT-216M.pth
+  n_layer: 18
+  n_embd: 768
+
+distill:
+  alpha: 0.7
+  temperature: 4.0
+
+train:
+  optimizer: adafactor
+  precision: float32
+  batch_size: 1
+  tbptt_chunk: 32
+  max_steps: 40
+  lr: 3.0e-4
+  warmup_steps: 5
+  eval_every: 40
+  save_every: 40
+  checkpoint_dir: artifacts/checkpoints/buffer_test/
+
+data:
+  dataset: wikitext-2-raw-v1
+  max_length: 128
+  tokenizer: gpt2

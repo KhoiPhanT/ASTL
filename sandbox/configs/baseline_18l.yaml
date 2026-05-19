@@ -1,0 +1,23 @@
+name: baseline_18l
+model_name: SpikeGPT-216M
+weights_path: weights/SpikeGPT-216M.pth
+n_layer: 18
+n_embd: 768
+ctx_len: 1024
+vocab_size: 50277
+run_device: cpu
+float_mode: fp32
+rwkv_rescale_layer: 6
+
+tokenizer:
+  mode: pile
+  files:
+    - 20B_tokenizer.json
+    - 20B_tokenizer.json
+
+generation:
+  context: "Prehistoric humans painted animals on cave walls. Scientists believe that"
+  length_per_trial: 40
+  temperature: 1.0
+  top_p: 0.7
+  top_p_newline: 0.9

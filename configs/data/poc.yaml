@@ -1,0 +1,27 @@
+# Profile PoC — khớp docs/plan.md mục 5.2 (NLP nhỏ, SST-2 + corpus mẫu)
+name: poc
+description: Corpus nhỏ cho thử nghiệm tokenize / spike encoding
+
+sources:
+  - id: sst2
+    kind: huggingface_splits
+    dataset: stanfordnlp/sst2
+    text_field: sentence
+    out_dir: sst2
+    enabled: true
+
+  - id: wikipedia
+    kind: wikipedia_sample
+    dataset: wikimedia/wikipedia
+    config: "20231101.en"
+    articles: 200
+    lang: en
+    out_file: wikipedia/sample_{articles}_{lang}.jsonl
+    enabled: true
+
+  - id: gutenberg
+    kind: gutenberg_sample
+    dataset: sedthh/gutenberg_english
+    books: 50
+    out_file: gutenberg/sample_{books}_en.jsonl
+    enabled: true

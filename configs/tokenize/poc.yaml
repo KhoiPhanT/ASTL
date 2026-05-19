@@ -1,0 +1,5 @@
+name: poc
+tokenizer: gpt2
+max_length: 128
+truncation: true
+raw_glob: "data/raw/**/*.jsonl"

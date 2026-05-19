@@ -1,0 +1,42 @@
+# ASTL Phase A — Distillation Config (FINAL)
+# D=6144, 6L, FFN 4×, ~3.6B params — fit 48GB Mac
+# float32 + TBPTT chunk=32 + Adafactor
+
+model:
+  n_layer: 6
+  n_embd: 6144
+  ffn_ratio: 4
+  ctx_len: 256           # Tối ưu: 89.2 tok/s, peak chỉ 18.45GB
+  vocab_size: 50277
+  alif_kwargs:
+    tau: 2.0
+    tau_rho: 100.0
+    v_threshold_base: [0.10, 0.10, 0.11, 0.11, 0.12, 0.12]
+    beta_adapt: [0.20, 0.20, 0.25, 0.25, 0.30, 0.30]
+  ei_ratio: 0.2             # 80% Excitatory / 20% Inhibitory
+
+teacher:
+  weights: sandbox/weights/SpikeGPT-216M.pth
+  n_layer: 18
+  n_embd: 768
+
+distill:
+  alpha: 0.7
+  temperature: 4.0
+
+train:
+  optimizer: adafactor
+  precision: float32
+  batch_size: 1
+  tbptt_chunk: 256        # = ctx_len → xử lý toàn bộ context 1 lần, không cần chia nhỏ
+  max_steps: 2000         # ~44h @ 80s/step
+  lr: 3.0e-4
+  warmup_steps: 200
+  eval_every: 200
+  clip_grad_norm: 1.0
+  checkpoint_dir: artifacts/checkpoints/astl_poc/
+
+data:
+  dataset: wikitext-2-raw-v1
+  max_length: 128
+  tokenizer: gpt2

@@ -1,0 +1,11 @@
+name: edu
+description: Mẫu FineWeb-Edu — bước trung gian trước SlimPajama / FineWeb full
+
+sources:
+  - id: fineweb_edu
+    kind: fineweb_edu_sample
+    dataset: HuggingFaceFW/fineweb-edu
+    subset: sample-10BT
+    rows: 10000
+    out_file: fineweb_edu/sample_{rows}.jsonl
+    enabled: true

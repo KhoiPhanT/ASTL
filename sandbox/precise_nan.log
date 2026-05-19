@@ -1,0 +1,613 @@
+Model dtype: manual mixed precision (bfloat16)
+Student: 3,562,635,264 parameters (3.56B)
+RAM estimate: weights=7.1GB, peak≈16GB
+Teacher loaded from .pth: 330 keys
+Loading WikiText-2 (train)...
+Tokenizing with gpt2...
+Total tokens: 2,391,884
+Created 9,306 chunks of length 257
+
+=== Starting Precise Nan Diagnostics ===
+
+--- STEP 1 BEFORE FORWARD ---
+Step 01 | Loss: 124.6532
+
+--- STEP 2 BEFORE FORWARD ---
+Layer 0 Att v: min=-0.2949, max=0.2754
+Layer 0 Att rho: min=0.0000, max=0.0000
+Layer 0 Ffn v: min=-0.1602, max=0.1719
+Layer 0 Ffn rho: min=0.0000, max=0.0000
+Layer 1 Att v: min=-0.2598, max=0.2324
+Layer 1 Att rho: min=0.0000, max=0.0000
+Layer 1 Ffn v: min=-0.1660, max=0.1934
+Layer 1 Ffn rho: min=0.0000, max=0.0000
+Layer 2 Att v: min=-0.2734, max=0.2363
+Layer 2 Att rho: min=0.0000, max=0.0000
+Layer 2 Ffn v: min=-0.1621, max=0.1602
+Layer 2 Ffn rho: min=0.0000, max=0.0000
+Layer 3 Att v: min=-0.3242, max=0.2461
+Layer 3 Att rho: min=0.0000, max=0.0000
+Layer 3 Ffn v: min=-0.2031, max=0.1641
+Layer 3 Ffn rho: min=0.0000, max=0.0000
+Layer 4 Att v: min=-0.2373, max=0.2617
+Layer 4 Att rho: min=0.0000, max=0.0000
+Layer 4 Ffn v: min=-0.1719, max=0.2051
+Layer 4 Ffn rho: min=0.0000, max=0.0000
+Layer 5 Att v: min=-0.2402, max=0.2578
+Layer 5 Att rho: min=0.0000, max=0.0000
+Layer 5 Ffn v: min=-0.1973, max=0.1475
+Layer 5 Ffn rho: min=0.0000, max=0.0000
+Step 02 | Loss: 124.4337
+
+--- STEP 3 BEFORE FORWARD ---
+Layer 0 Att v: min=-0.2695, max=0.2432
+Layer 0 Att rho: min=0.0000, max=0.0000
+Layer 0 Ffn v: min=-0.1787, max=0.1875
+Layer 0 Ffn rho: min=0.0000, max=0.0000
+Layer 1 Att v: min=-0.2773, max=0.2871
+Layer 1 Att rho: min=0.0000, max=0.0000
+Layer 1 Ffn v: min=-0.2051, max=0.2275
+Layer 1 Ffn rho: min=0.0000, max=0.0000
+Layer 2 Att v: min=-0.2637, max=0.3281
+Layer 2 Att rho: min=0.0000, max=0.0000
+Layer 2 Ffn v: min=-0.2090, max=0.2773
+Layer 2 Ffn rho: min=0.0000, max=0.0000
+Layer 3 Att v: min=-0.2432, max=0.2695
+Layer 3 Att rho: min=0.0000, max=0.0000
+Layer 3 Ffn v: min=-0.2090, max=0.2148
+Layer 3 Ffn rho: min=0.0000, max=0.0000
+Layer 4 Att v: min=-0.2617, max=0.2793
+Layer 4 Att rho: min=0.0000, max=0.0000
+Layer 4 Ffn v: min=-0.1816, max=0.1855
+Layer 4 Ffn rho: min=0.0000, max=0.0000
+Layer 5 Att v: min=-0.2480, max=0.2812
+Layer 5 Att rho: min=0.0000, max=0.0000
+Layer 5 Ffn v: min=-0.2129, max=0.1992
+Layer 5 Ffn rho: min=0.0000, max=0.0000
+Step 03 | Loss: 124.3069
+
+--- STEP 4 BEFORE FORWARD ---
+Layer 0 Att v: min=-0.2637, max=0.2637
+Layer 0 Att rho: min=0.0000, max=0.0000
+Layer 0 Ffn v: min=-0.2734, max=0.2734
+Layer 0 Ffn rho: min=0.0000, max=0.0000
+Layer 1 Att v: min=-0.2812, max=0.2383
+Layer 1 Att rho: min=0.0000, max=0.0000
+Layer 1 Ffn v: min=-0.2422, max=0.2520
+Layer 1 Ffn rho: min=0.0000, max=0.0000
+Layer 2 Att v: min=-0.2539, max=0.2451
+Layer 2 Att rho: min=0.0000, max=0.0000
+Layer 2 Ffn v: min=-0.2773, max=0.2500
+Layer 2 Ffn rho: min=0.0000, max=0.0000
+Layer 3 Att v: min=-0.2734, max=0.2412
+Layer 3 Att rho: min=0.0000, max=0.0000
+Layer 3 Ffn v: min=-0.2432, max=0.3086
+Layer 3 Ffn rho: min=0.0000, max=0.0000
+Layer 4 Att v: min=-0.3262, max=0.2480
+Layer 4 Att rho: min=0.0000, max=0.0000
+Layer 4 Ffn v: min=-0.2432, max=0.2266
+Layer 4 Ffn rho: min=0.0000, max=0.0000
+Layer 5 Att v: min=-0.2930, max=0.2441
+Layer 5 Att rho: min=0.0000, max=0.0000
+Layer 5 Ffn v: min=-0.2402, max=0.2197
+Layer 5 Ffn rho: min=0.0000, max=0.0000
+Step 04 | Loss: 124.1504
+
+--- STEP 5 BEFORE FORWARD ---
+Layer 0 Att v: min=-0.3164, max=0.3320
+Layer 0 Att rho: min=0.0000, max=0.0000
+Layer 0 Ffn v: min=-0.3516, max=0.3594
+Layer 0 Ffn rho: min=0.0000, max=0.0000
+Layer 1 Att v: min=-0.3145, max=0.3281
+Layer 1 Att rho: min=0.0000, max=0.0000
+Layer 1 Ffn v: min=-0.3828, max=0.4102
+Layer 1 Ffn rho: min=0.0000, max=0.0000
+Layer 2 Att v: min=-0.3203, max=0.4023
+Layer 2 Att rho: min=0.0000, max=0.0000
+Layer 2 Ffn v: min=-0.3555, max=0.4355
+Layer 2 Ffn rho: min=0.0000, max=0.0000
+Layer 3 Att v: min=-0.3262, max=0.3262
+Layer 3 Att rho: min=0.0000, max=0.0000
+Layer 3 Ffn v: min=-0.3711, max=0.3867
+Layer 3 Ffn rho: min=0.0000, max=0.0000
+Layer 4 Att v: min=-0.3164, max=0.3574
+Layer 4 Att rho: min=0.0000, max=0.0000
+Layer 4 Ffn v: min=-0.3828, max=0.4023
+Layer 4 Ffn rho: min=0.0000, max=0.0000
+Layer 5 Att v: min=-0.3379, max=0.3555
+Layer 5 Att rho: min=0.0000, max=0.0000
+Layer 5 Ffn v: min=-0.3555, max=0.3789
+Layer 5 Ffn rho: min=0.0000, max=0.0000
+Step 05 | Loss: 123.8420
+
+--- STEP 6 BEFORE FORWARD ---
+Layer 0 Att v: min=-0.4766, max=0.5000
+Layer 0 Att rho: min=0.0000, max=0.0000
+Layer 0 Ffn v: min=-0.8281, max=0.7734
+Layer 0 Ffn rho: min=0.0000, max=0.2871
+Layer 1 Att v: min=-0.5469, max=0.5312
+Layer 1 Att rho: min=0.0000, max=0.0000
+Layer 1 Ffn v: min=-0.6523, max=0.6172
+Layer 1 Ffn rho: min=0.0000, max=0.2871
+Layer 2 Att v: min=-0.4648, max=0.5117
+Layer 2 Att rho: min=0.0000, max=0.0000
+Layer 2 Ffn v: min=-0.6523, max=0.7031
+Layer 2 Ffn rho: min=0.0000, max=0.4004
+Layer 3 Att v: min=-0.4707, max=0.5078
+Layer 3 Att rho: min=0.0000, max=0.0000
+Layer 3 Ffn v: min=-0.6562, max=0.8125
+Layer 3 Ffn rho: min=0.0000, max=0.1128
+Layer 4 Att v: min=-0.5117, max=0.5625
+Layer 4 Att rho: min=0.0000, max=0.0000
+Layer 4 Ffn v: min=-0.6328, max=0.6055
+Layer 4 Ffn rho: min=0.0000, max=0.2852
+Layer 5 Att v: min=-0.5391, max=0.5312
+Layer 5 Att rho: min=0.0000, max=0.0000
+Layer 5 Ffn v: min=-0.6641, max=0.6250
+Layer 5 Ffn rho: min=0.0000, max=0.1797
+Step 06 | Loss: 123.5267
+
+--- STEP 7 BEFORE FORWARD ---
+Layer 0 Att v: min=-0.3477, max=0.3379
+Layer 0 Att rho: min=0.0000, max=0.0000
+Layer 0 Ffn v: min=-0.5430, max=0.5078
+Layer 0 Ffn rho: min=0.0000, max=0.1602
+Layer 1 Att v: min=-0.3047, max=0.3223
+Layer 1 Att rho: min=0.0000, max=0.0173
+Layer 1 Ffn v: min=-0.5078, max=0.5625
+Layer 1 Ffn rho: min=0.0000, max=0.1875
+Layer 2 Att v: min=-0.3242, max=0.3164
+Layer 2 Att rho: min=0.0000, max=0.0173
+Layer 2 Ffn v: min=-0.5703, max=0.5352
+Layer 2 Ffn rho: min=0.0000, max=0.1875
+Layer 3 Att v: min=-0.3047, max=0.3594
+Layer 3 Att rho: min=0.0000, max=0.0173
+Layer 3 Ffn v: min=-0.5078, max=0.5039
+Layer 3 Ffn rho: min=0.0000, max=0.1167
+Layer 4 Att v: min=-0.2812, max=0.3105
+Layer 4 Att rho: min=0.0000, max=0.0173
+Layer 4 Ffn v: min=-0.5078, max=0.4922
+Layer 4 Ffn rho: min=0.0000, max=0.2031
+Layer 5 Att v: min=-0.3047, max=0.3320
+Layer 5 Att rho: min=0.0000, max=0.0173
+Layer 5 Ffn v: min=-0.5039, max=0.5078
+Layer 5 Ffn rho: min=0.0000, max=0.1895
+Step 07 | Loss: 122.8102
+
+--- STEP 8 BEFORE FORWARD ---
+Layer 0 Att v: min=-0.4707, max=0.5156
+Layer 0 Att rho: min=0.0000, max=0.1689
+Layer 0 Ffn v: min=-0.6328, max=0.6094
+Layer 0 Ffn rho: min=0.0000, max=0.6680
+Layer 1 Att v: min=-0.5156, max=0.5430
+Layer 1 Att rho: min=0.0000, max=0.1748
+Layer 1 Ffn v: min=-0.6484, max=0.5703
+Layer 1 Ffn rho: min=0.0000, max=0.5273
+Layer 2 Att v: min=-0.5703, max=0.5391
+Layer 2 Att rho: min=0.0000, max=0.2236
+Layer 2 Ffn v: min=-0.5977, max=0.6797
+Layer 2 Ffn rho: min=0.0000, max=0.5469
+Layer 3 Att v: min=-0.5430, max=0.6641
+Layer 3 Att rho: min=0.0000, max=0.2168
+Layer 3 Ffn v: min=-0.6914, max=0.6680
+Layer 3 Ffn rho: min=0.0000, max=0.6680
+Layer 4 Att v: min=-0.5156, max=0.6719
+Layer 4 Att rho: min=0.0000, max=0.2275
+Layer 4 Ffn v: min=-0.7031, max=0.7227
+Layer 4 Ffn rho: min=0.0000, max=0.7266
+Layer 5 Att v: min=-0.5820, max=0.6016
+Layer 5 Att rho: min=0.0000, max=0.2275
+Layer 5 Ffn v: min=-0.6797, max=0.6523
+Layer 5 Ffn rho: min=0.0000, max=0.7383
+Step 08 | Loss: 121.6900
+
+--- STEP 9 BEFORE FORWARD ---
+Layer 0 Att v: min=-0.4922, max=0.5859
+Layer 0 Att rho: min=0.0000, max=0.1621
+Layer 0 Ffn v: min=-0.7852, max=0.6484
+Layer 0 Ffn rho: min=0.0000, max=0.8672
+Layer 1 Att v: min=-0.5938, max=0.6562
+Layer 1 Att rho: min=0.0000, max=0.3887
+Layer 1 Ffn v: min=-0.7656, max=0.7812
+Layer 1 Ffn rho: min=0.0000, max=1.0859
+Layer 2 Att v: min=-0.7109, max=0.8047
+Layer 2 Att rho: min=0.0000, max=0.5273
+Layer 2 Ffn v: min=-0.7930, max=0.7500
+Layer 2 Ffn rho: min=0.0000, max=1.0234
+Layer 3 Att v: min=-0.8672, max=0.7656
+Layer 3 Att rho: min=0.0000, max=0.5547
+Layer 3 Ffn v: min=-0.9375, max=0.6797
+Layer 3 Ffn rho: min=0.0000, max=1.0859
+Layer 4 Att v: min=-0.8594, max=0.8828
+Layer 4 Att rho: min=0.0000, max=0.5781
+Layer 4 Ffn v: min=-0.9453, max=0.7734
+Layer 4 Ffn rho: min=0.0000, max=1.1797
+Layer 5 Att v: min=-1.0625, max=0.8477
+Layer 5 Att rho: min=0.0000, max=0.6836
+Layer 5 Ffn v: min=-0.9688, max=0.7734
+Layer 5 Ffn rho: min=0.0000, max=1.0938
+Step 09 | Loss: 120.0422
+
+--- STEP 10 BEFORE FORWARD ---
+Layer 0 Att v: min=-1.3203, max=1.1641
+Layer 0 Att rho: min=0.0000, max=0.5195
+Layer 0 Ffn v: min=-2.6094, max=1.8281
+Layer 0 Ffn rho: min=0.0000, max=1.1797
+Layer 1 Att v: min=-1.7188, max=1.5156
+Layer 1 Att rho: min=0.0000, max=0.6328
+Layer 1 Ffn v: min=-3.8438, max=2.0156
+Layer 1 Ffn rho: min=0.0000, max=1.2969
+Layer 2 Att v: min=-2.2812, max=1.6094
+Layer 2 Att rho: min=0.0000, max=0.9062
+Layer 2 Ffn v: min=-4.9062, max=2.2969
+Layer 2 Ffn rho: min=0.0000, max=1.6094
+Layer 3 Att v: min=-3.3750, max=1.9453
+Layer 3 Att rho: min=0.0000, max=1.0703
+Layer 3 Ffn v: min=-7.0625, max=2.2812
+Layer 3 Ffn rho: min=0.0000, max=1.7188
+Layer 4 Att v: min=-3.8281, max=2.0781
+Layer 4 Att rho: min=0.0000, max=1.4375
+Layer 4 Ffn v: min=-7.8750, max=2.3438
+Layer 4 Ffn rho: min=0.0000, max=1.9062
+Layer 5 Att v: min=-3.9219, max=2.1406
+Layer 5 Att rho: min=0.0000, max=1.5156
+Layer 5 Ffn v: min=-9.0000, max=2.1406
+Layer 5 Ffn rho: min=0.0000, max=1.9531
+Step 10 | Loss: 118.9082
+
+--- STEP 11 BEFORE FORWARD ---
+Layer 0 Att v: min=-0.5703, max=0.6328
+Layer 0 Att rho: min=0.0000, max=0.6094
+Layer 0 Ffn v: min=-1.2969, max=1.5234
+Layer 0 Ffn rho: min=0.0000, max=1.1641
+Layer 1 Att v: min=-0.6250, max=0.6328
+Layer 1 Att rho: min=0.0000, max=0.8672
+Layer 1 Ffn v: min=-1.3438, max=1.3906
+Layer 1 Ffn rho: min=0.0000, max=1.3828
+Layer 2 Att v: min=-0.7031, max=0.6875
+Layer 2 Att rho: min=0.0000, max=1.2812
+Layer 2 Ffn v: min=-1.3203, max=1.3750
+Layer 2 Ffn rho: min=0.0000, max=1.5938
+Layer 3 Att v: min=-0.7266, max=0.8047
+Layer 3 Att rho: min=0.0000, max=1.4297
+Layer 3 Ffn v: min=-1.1875, max=1.3672
+Layer 3 Ffn rho: min=0.0000, max=1.7266
+Layer 4 Att v: min=-0.7969, max=0.9453
+Layer 4 Att rho: min=0.0000, max=1.7891
+Layer 4 Ffn v: min=-1.4219, max=1.3438
+Layer 4 Ffn rho: min=0.0000, max=1.9297
+Layer 5 Att v: min=-0.9766, max=0.7969
+Layer 5 Att rho: min=0.0000, max=1.9297
+Layer 5 Ffn v: min=-1.3828, max=1.2891
+Layer 5 Ffn rho: min=0.0000, max=2.1875
+Step 11 | Loss: 116.1026
+
+--- STEP 12 BEFORE FORWARD ---
+Layer 0 Att v: min=-0.4023, max=0.4180
+Layer 0 Att rho: min=0.0000, max=0.5781
+Layer 0 Ffn v: min=-0.9141, max=1.0156
+Layer 0 Ffn rho: min=0.0000, max=0.9648
+Layer 1 Att v: min=-0.4121, max=0.5234
+Layer 1 Att rho: min=0.0000, max=0.8398
+Layer 1 Ffn v: min=-0.9219, max=0.9492
+Layer 1 Ffn rho: min=0.0000, max=1.2656
+Layer 2 Att v: min=-0.4453, max=0.4727
+Layer 2 Att rho: min=0.0000, max=1.1562
+Layer 2 Ffn v: min=-0.9219, max=1.0859
+Layer 2 Ffn rho: min=0.0000, max=1.5156
+Layer 3 Att v: min=-0.5000, max=0.4805
+Layer 3 Att rho: min=0.0000, max=1.3828
+Layer 3 Ffn v: min=-0.8633, max=1.0000
+Layer 3 Ffn rho: min=0.0000, max=1.6797
+Layer 4 Att v: min=-0.4668, max=0.5000
+Layer 4 Att rho: min=0.0000, max=1.6484
+Layer 4 Ffn v: min=-0.9531, max=1.0391
+Layer 4 Ffn rho: min=0.0000, max=2.0156
+Layer 5 Att v: min=-0.5039, max=0.5625
+Layer 5 Att rho: min=0.0000, max=1.7109
+Layer 5 Ffn v: min=-1.0391, max=1.0078
+Layer 5 Ffn rho: min=0.0000, max=2.3438
+Step 12 | Loss: 113.5856
+
+--- STEP 13 BEFORE FORWARD ---
+Layer 0 Att v: min=-2.5312, max=1.3516
+Layer 0 Att rho: min=0.0000, max=0.8750
+Layer 0 Ffn v: min=-5.6875, max=2.1406
+Layer 0 Ffn rho: min=0.0000, max=1.6016
+Layer 1 Att v: min=-3.8438, max=2.1875
+Layer 1 Att rho: min=0.0000, max=1.4375
+Layer 1 Ffn v: min=-6.0938, max=2.6250
+Layer 1 Ffn rho: min=0.0000, max=1.7344
+Layer 2 Att v: min=-4.1875, max=2.5938
+Layer 2 Att rho: min=0.0000, max=1.9062
+Layer 2 Ffn v: min=-6.0312, max=2.7969
+Layer 2 Ffn rho: min=0.0000, max=1.9609
+Layer 3 Att v: min=-5.0625, max=2.8125
+Layer 3 Att rho: min=0.0000, max=2.0938
+Layer 3 Ffn v: min=-6.6875, max=3.2188
+Layer 3 Ffn rho: min=0.0000, max=2.4688
+Layer 4 Att v: min=-5.5000, max=2.8750
+Layer 4 Att rho: min=0.0000, max=2.4531
+Layer 4 Ffn v: min=-8.4375, max=3.4531
+Layer 4 Ffn rho: min=0.0000, max=3.0000
+Layer 5 Att v: min=-6.0000, max=3.4844
+Layer 5 Att rho: min=0.0000, max=2.7812
+Layer 5 Ffn v: min=-17.3750, max=3.5938
+Layer 5 Ffn rho: min=0.0000, max=3.6406
+Step 13 | Loss: 109.7333
+
+--- STEP 14 BEFORE FORWARD ---
+Layer 0 Att v: min=-2.3750, max=1.7734
+Layer 0 Att rho: min=0.0000, max=1.0469
+Layer 0 Ffn v: min=-4.6562, max=2.4375
+Layer 0 Ffn rho: min=0.0000, max=1.9062
+Layer 1 Att v: min=-3.4688, max=2.0938
+Layer 1 Att rho: min=0.0000, max=1.6875
+Layer 1 Ffn v: min=-5.9375, max=2.9219
+Layer 1 Ffn rho: min=0.0000, max=2.3281
+Layer 2 Att v: min=-4.9062, max=3.0781
+Layer 2 Att rho: min=0.0000, max=2.3125
+Layer 2 Ffn v: min=-6.4062, max=3.0781
+Layer 2 Ffn rho: min=0.0000, max=2.5000
+Layer 3 Att v: min=-6.6250, max=3.6250
+Layer 3 Att rho: min=0.0000, max=2.7812
+Layer 3 Ffn v: min=-7.1562, max=4.1875
+Layer 3 Ffn rho: min=0.0000, max=3.2188
+Layer 4 Att v: min=-7.2812, max=4.7188
+Layer 4 Att rho: min=0.0000, max=3.5938
+Layer 4 Ffn v: min=-11.6250, max=4.7500
+Layer 4 Ffn rho: min=0.0000, max=4.2188
+Layer 5 Att v: min=-9.1250, max=4.9688
+Layer 5 Att rho: min=0.0000, max=4.1250
+Layer 5 Ffn v: min=-30.7500, max=4.9375
+Layer 5 Ffn rho: min=0.0000, max=5.5000
+Step 14 | Loss: 109.1591
+
+--- STEP 15 BEFORE FORWARD ---
+Layer 0 Att v: min=-1.9531, max=1.7266
+Layer 0 Att rho: min=0.0000, max=1.0312
+Layer 0 Ffn v: min=-5.0000, max=2.8594
+Layer 0 Ffn rho: min=0.0000, max=2.0781
+Layer 1 Att v: min=-3.6250, max=2.5000
+Layer 1 Att rho: min=0.0000, max=2.0000
+Layer 1 Ffn v: min=-6.4062, max=3.0781
+Layer 1 Ffn rho: min=0.0000, max=2.4375
+Layer 2 Att v: min=-5.0000, max=3.0312
+Layer 2 Att rho: min=0.0000, max=2.4844
+Layer 2 Ffn v: min=-6.3125, max=3.3281
+Layer 2 Ffn rho: min=0.0000, max=2.4531
+Layer 3 Att v: min=-6.4375, max=3.8125
+Layer 3 Att rho: min=0.0000, max=2.9531
+Layer 3 Ffn v: min=-7.0625, max=3.7500
+Layer 3 Ffn rho: min=0.0000, max=2.9688
+Layer 4 Att v: min=-7.5000, max=4.2188
+Layer 4 Att rho: min=0.0000, max=3.9688
+Layer 4 Ffn v: min=-14.0625, max=4.2500
+Layer 4 Ffn rho: min=0.0000, max=4.7188
+Layer 5 Att v: min=-9.8125, max=4.5625
+Layer 5 Att rho: min=0.0000, max=4.6875
+Layer 5 Ffn v: min=-43.0000, max=5.2500
+Layer 5 Ffn rho: min=0.0000, max=5.4688
+Step 15 | Loss: 104.2259
+
+--- STEP 16 BEFORE FORWARD ---
+Layer 0 Att v: min=-0.4590, max=0.4961
+Layer 0 Att rho: min=0.0000, max=0.7031
+Layer 0 Ffn v: min=-1.1875, max=1.0078
+Layer 0 Ffn rho: min=0.0000, max=1.2500
+Layer 1 Att v: min=-0.5469, max=0.5938
+Layer 1 Att rho: min=0.0000, max=1.1562
+Layer 1 Ffn v: min=-1.1875, max=1.0859
+Layer 1 Ffn rho: min=0.0000, max=1.5312
+Layer 2 Att v: min=-0.7266, max=0.7891
+Layer 2 Att rho: min=0.0000, max=1.7266
+Layer 2 Ffn v: min=-1.1719, max=1.0625
+Layer 2 Ffn rho: min=0.0000, max=1.5312
+Layer 3 Att v: min=-0.9297, max=1.0156
+Layer 3 Att rho: min=0.0000, max=2.0312
+Layer 3 Ffn v: min=-1.1250, max=1.1562
+Layer 3 Ffn rho: min=0.0000, max=1.8281
+Layer 4 Att v: min=-1.4062, max=1.7500
+Layer 4 Att rho: min=0.0000, max=2.7812
+Layer 4 Ffn v: min=-1.4766, max=1.6562
+Layer 4 Ffn rho: min=0.0000, max=3.3594
+Layer 5 Att v: min=-2.7969, max=3.1562
+Layer 5 Att rho: min=0.0000, max=3.5781
+Layer 5 Ffn v: min=-3.5156, max=2.3281
+Layer 5 Ffn rho: min=0.0000, max=4.5000
+Step 16 | Loss: 106.2316
+
+--- STEP 17 BEFORE FORWARD ---
+Layer 0 Att v: min=-0.3848, max=0.3438
+Layer 0 Att rho: min=0.0000, max=0.4551
+Layer 0 Ffn v: min=-1.1562, max=1.0625
+Layer 0 Ffn rho: min=0.0000, max=1.2031
+Layer 1 Att v: min=-0.4727, max=0.5312
+Layer 1 Att rho: min=0.0000, max=0.9844
+Layer 1 Ffn v: min=-1.1875, max=1.0469
+Layer 1 Ffn rho: min=0.0000, max=1.3906
+Layer 2 Att v: min=-0.7461, max=0.8594
+Layer 2 Att rho: min=0.0000, max=1.3984
+Layer 2 Ffn v: min=-1.0938, max=1.0859
+Layer 2 Ffn rho: min=0.0000, max=1.5312
+Layer 3 Att v: min=-1.2500, max=1.4375
+Layer 3 Att rho: min=0.0000, max=2.0312
+Layer 3 Ffn v: min=-1.2656, max=1.2031
+Layer 3 Ffn rho: min=0.0000, max=2.0000
+Layer 4 Att v: min=-2.3125, max=2.6094
+Layer 4 Att rho: min=0.0000, max=3.2031
+Layer 4 Ffn v: min=-2.6406, max=2.1250
+Layer 4 Ffn rho: min=0.0000, max=3.9219
+Layer 5 Att v: min=-5.1875, max=4.6562
+Layer 5 Att rho: min=0.0000, max=4.3750
+Layer 5 Ffn v: min=-10.0000, max=4.1875
+Layer 5 Ffn rho: min=0.0000, max=5.0312
+Step 17 | Loss: 102.6087
+
+--- STEP 18 BEFORE FORWARD ---
+Layer 0 Att v: min=-1.7266, max=1.6328
+Layer 0 Att rho: min=0.0000, max=0.9805
+Layer 0 Ffn v: min=-3.7812, max=2.5938
+Layer 0 Ffn rho: min=0.0000, max=2.1562
+Layer 1 Att v: min=-2.3906, max=2.3125
+Layer 1 Att rho: min=0.0000, max=1.8438
+Layer 1 Ffn v: min=-4.0000, max=2.9062
+Layer 1 Ffn rho: min=0.0000, max=2.1719
+Layer 2 Att v: min=-3.4844, max=3.3125
+Layer 2 Att rho: min=0.0000, max=2.3906
+Layer 2 Ffn v: min=-4.0625, max=3.2969
+Layer 2 Ffn rho: min=0.0000, max=2.4062
+Layer 3 Att v: min=-5.1250, max=3.6562
+Layer 3 Att rho: min=0.0000, max=3.1875
+Layer 3 Ffn v: min=-6.2812, max=3.6562
+Layer 3 Ffn rho: min=0.0000, max=3.0781
+Layer 4 Att v: min=-6.6875, max=4.4688
+Layer 4 Att rho: min=0.0000, max=4.2188
+Layer 4 Ffn v: min=-19.6250, max=5.9375
+Layer 4 Ffn rho: min=0.0000, max=5.5625
+Layer 5 Att v: min=-12.2500, max=6.4375
+Layer 5 Att rho: min=0.0000, max=5.7188
+Layer 5 Ffn v: min=-73.0000, max=5.9062
+Layer 5 Ffn rho: min=0.0000, max=5.8750
+Step 18 | Loss: 97.4463
+
+--- STEP 19 BEFORE FORWARD ---
+Layer 0 Att v: min=-1.1641, max=1.1719
+Layer 0 Att rho: min=0.0000, max=0.9141
+Layer 0 Ffn v: min=-3.4219, max=2.7812
+Layer 0 Ffn rho: min=0.0000, max=2.0312
+Layer 1 Att v: min=-1.7266, max=1.9297
+Layer 1 Att rho: min=0.0000, max=1.8281
+Layer 1 Ffn v: min=-4.1250, max=3.0312
+Layer 1 Ffn rho: min=0.0000, max=2.4062
+Layer 2 Att v: min=-2.9062, max=3.0312
+Layer 2 Att rho: min=0.0000, max=2.4375
+Layer 2 Ffn v: min=-4.4375, max=3.3125
+Layer 2 Ffn rho: min=0.0000, max=2.7188
+Layer 3 Att v: min=-4.5938, max=3.8125
+Layer 3 Att rho: min=0.0000, max=3.1562
+Layer 3 Ffn v: min=-6.5938, max=3.8750
+Layer 3 Ffn rho: min=0.0000, max=3.4531
+Layer 4 Att v: min=-6.5000, max=4.8125
+Layer 4 Att rho: min=0.0000, max=4.0625
+Layer 4 Ffn v: min=-24.0000, max=4.9688
+Layer 4 Ffn rho: min=0.0000, max=5.8750
+Layer 5 Att v: min=-13.3750, max=4.8438
+Layer 5 Att rho: min=0.0000, max=5.8750
+Layer 5 Ffn v: min=-90.0000, max=5.5000
+Layer 5 Ffn rho: min=0.0000, max=5.8750
+  >>> GRAD emb.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.ln0.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.ln0.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.ln1.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.ln1.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.ln2.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.ln2.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.att.key.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.att.value.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.att.receptance.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.att.output.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.att.time_mix_k HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.att.time_mix_v HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.att.time_mix_r HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.att.time_first HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.att.time_decay HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.ffn.key.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.ffn.value.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.ffn.receptance.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.ffn.time_mix_k HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.0.ffn.time_mix_r HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.ln1.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.ln1.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.ln2.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.ln2.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.att.key.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.att.value.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.att.receptance.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.att.output.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.att.time_mix_k HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.att.time_mix_v HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.att.time_mix_r HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.att.time_first HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.att.time_decay HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.ffn.key.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.ffn.value.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.ffn.receptance.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.ffn.time_mix_k HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.1.ffn.time_mix_r HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.ln1.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.ln1.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.ln2.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.ln2.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.att.key.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.att.value.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.att.receptance.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.att.output.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.att.time_mix_k HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.att.time_mix_v HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.att.time_mix_r HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.att.time_first HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.att.time_decay HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.ffn.key.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.ffn.value.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.ffn.receptance.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.ffn.time_mix_k HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.2.ffn.time_mix_r HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.ln1.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.ln1.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.ln2.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.ln2.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.att.key.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.att.value.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.att.receptance.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.att.output.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.att.time_mix_k HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.att.time_mix_v HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.att.time_mix_r HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.att.time_first HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.att.time_decay HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.ffn.key.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.ffn.value.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.ffn.receptance.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.ffn.time_mix_k HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.3.ffn.time_mix_r HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.ln1.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.ln1.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.ln2.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.ln2.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.att.key.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.att.value.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.att.receptance.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.att.output.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.att.time_mix_k HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.att.time_mix_v HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.att.time_mix_r HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.att.time_first HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.att.time_decay HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.ffn.key.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.ffn.value.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.ffn.receptance.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.ffn.time_mix_k HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.4.ffn.time_mix_r HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.ln1.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.ln1.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.ln2.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.ln2.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.att.key.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.att.value.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.att.receptance.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.att.output.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.att.time_mix_k HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.att.time_mix_v HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.att.time_mix_r HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.att.time_first HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.att.time_decay HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.ffn.key.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.ffn.value.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.ffn.receptance.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.ffn.time_mix_k HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD blocks.5.ffn.time_mix_r HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD ln_out.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD ln_out.bias HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+  >>> GRAD head.weight HAS NaN/Inf BEFORE OPTIMIZER UPDATE!
+>>> Terminating at step 19 due to NaN/Inf gradients!

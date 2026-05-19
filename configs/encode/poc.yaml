@@ -1,0 +1,8 @@
+name: poc
+method: rate
+timesteps: 32
+tokenizer: gpt2
+use_embeddings: true
+seed: 42
+batch_size: 64
+shard_size: 1000

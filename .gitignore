@@ -1,0 +1,35 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.DS_Store
+
+# Dữ liệu train (tải local, không commit)
+data/raw/**
+!data/raw/.gitkeep
+data/processed/**
+!data/processed/.gitkeep
+data/tokenized/**
+!data/tokenized/.gitkeep
+data/encoded/**
+!data/encoded/.gitkeep
+*.egg-info/
+dist/
+build/
+
+# Sandbox SpikeGPT (clone + weights local)
+sandbox/weights/
+sandbox/SpikeGPT/
+sandbox/.venv/
+sandbox/logs/
+sandbox/spikegpt_mlx/logs/
+
+# Training outputs are local by default. The best ASTL checkpoint is explicitly
+# hosted on Hugging Face Hub; only tiny metadata/docs are kept in Git.
+logs/
+artifacts/checkpoints/**
+!artifacts/checkpoints/
+!artifacts/checkpoints/astl_bio_curriculum/
+!artifacts/checkpoints/astl_bio_curriculum/README.md
+!artifacts/checkpoints/astl_bio_curriculum/best_meta.json
