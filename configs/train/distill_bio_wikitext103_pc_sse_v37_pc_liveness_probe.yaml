@@ -310,7 +310,7 @@ train:
   save_every: 0
   resume: true
   resume_tag: best
-  resume_checkpoint_dir: artifacts/checkpoints/astl_pc_sse_v36_3_pc_warmstart_probe/
+  resume_checkpoint_dir: artifacts/checkpoints/astl_pc_sse_v36_1_nan_safe_probe/
   reset_best_on_resume: true
   clip_grad_norm: 1.0
   checkpoint_dir: artifacts/checkpoints/astl_pc_sse_v37_pc_liveness_probe/
