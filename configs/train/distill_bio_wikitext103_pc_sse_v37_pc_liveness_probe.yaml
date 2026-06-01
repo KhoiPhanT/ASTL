@@ -391,7 +391,7 @@ train:
     max_mix: 0.0
     bad_hint_delta_threshold: 0.0
     disable_after_windows: 2
-    checkpoint_policy:
+  checkpoint_policy:
     strict_model_load: false
     load_optimizer_state: false
     save_latest: false
