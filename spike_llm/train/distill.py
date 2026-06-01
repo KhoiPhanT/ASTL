@@ -1622,6 +1622,18 @@ def train(config_path: str) -> None:
             f"err<={pc_settled_max_error:.3f}, preflight={pc_settled_preflight_enabled}, "
             f"auto_fallback={pc_settled_auto_fallback}"
         )
+        pc_control_strength_cap = float(
+            (config["model"].get("predictive_coding", {}) or {}).get(
+                "control_strength_multiplier",
+                1.0,
+            )
+        )
+        if pc_settled_min_strength > pc_control_strength_cap + 1e-9:
+            print(
+                "  ⚠️  PCSettled guard may starve PC: "
+                f"min_control_strength={pc_settled_min_strength:.3f} exceeds "
+                f"control_strength_multiplier={pc_control_strength_cap:.3f}"
+            )
     if thought_probe_enabled:
         print(
             "ThoughtProbe: "
