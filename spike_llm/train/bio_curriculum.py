@@ -27,6 +27,12 @@ class BioCurriculumSchedule:
         self.phase2_peak_fraction = float(config.get("phase2_peak_fraction", 1.0))
         self.phase3_start_fraction = float(config.get("phase3_start_fraction", 0.7))
         self.lr_multiplier = 1.0
+        lr_window = config.get("lr_window", {}) or {}
+        self.lr_window_enabled = bool(lr_window.get("enabled", False))
+        self.lr_window_start_step = int(lr_window.get("start_step", 0))
+        self.lr_window_end_step = int(lr_window.get("end_step", 0))
+        self.lr_window_start_lr = float(lr_window.get("start_lr", 0.0))
+        self.lr_window_end_lr = float(lr_window.get("end_lr", 0.0))
 
     def set_lr_multiplier(self, value: float) -> None:
         self.lr_multiplier = max(0.0, min(1.0, float(value)))
@@ -49,6 +55,15 @@ class BioCurriculumSchedule:
         return (raw - lo) / (hi - lo)
 
     def base_lr_float(self, step: int) -> float:
+        if (
+            self.lr_window_enabled
+            and self.lr_window_start_step <= step <= self.lr_window_end_step
+            and self.lr_window_end_step > self.lr_window_start_step
+        ):
+            p = (step - self.lr_window_start_step) / max(1, self.lr_window_end_step - self.lr_window_start_step)
+            decay = 0.5 * (1.0 + math.cos(math.pi * p))
+            return self.lr_window_end_lr + decay * (self.lr_window_start_lr - self.lr_window_end_lr)
+
         if step <= 300:
             return self.phase1_peak_fraction * self.lr_peak * self._sigmoid01(step / 300.0)
 
@@ -93,6 +108,19 @@ class BioCurriculumSchedule:
         phase3_start = self.phase3_start_fraction * lr_peak
         phase3 = self.final_lr + 0.5 * (1.0 + mx.cos(math.pi * p3)) * (phase3_start - self.final_lr)
         base = mx.where(s <= 300.0, phase1, mx.where(s <= 800.0, phase2, phase3))
+        if self.lr_window_enabled and self.lr_window_end_step > self.lr_window_start_step:
+            p_window = mx.clip(
+                (s - float(self.lr_window_start_step))
+                / max(1.0, float(self.lr_window_end_step - self.lr_window_start_step)),
+                0.0,
+                1.0,
+            )
+            window_decay = 0.5 * (1.0 + mx.cos(math.pi * p_window))
+            window_lr = self.lr_window_end_lr + window_decay * (
+                self.lr_window_start_lr - self.lr_window_end_lr
+            )
+            in_window = (s >= float(self.lr_window_start_step)) & (s <= float(self.lr_window_end_step))
+            base = mx.where(in_window, window_lr, base)
         return base * self.lr_multiplier
 
 

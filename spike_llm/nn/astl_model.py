@@ -23,6 +23,7 @@ import mlx.nn as nn
 
 from spike_llm.nn.alif import ALIFNeuron
 from spike_llm.nn.ei_mask import EIMask, LocalLateralInhibition
+from spike_llm.nn.predictive_coding import PredictiveCodingController
 from spike_llm.nn.thalamic_gate import ThalamicGate
 from spike_llm.isal.tracker import ISALTracker
 
@@ -74,6 +75,98 @@ class ASTLBlockModule(nn.Module):
         # Trainable weights
         self.att = RWKVTimeMix(dim)
         self.ffn = RWKVChannelMix(dim, ffn_dim)
+
+
+class CausalPCAdapter(nn.Module):
+    """Low-rank learned causal residual from upper[t-1] to lower[t] hidden state."""
+
+    def __init__(self, n_layers: int, dim: int, config: dict | None = None) -> None:
+        super().__init__()
+        cfg = config or {}
+        self.enabled = bool(cfg.get("enabled", False)) and n_layers > 1
+        self.n_layers = n_layers
+        self.dim = dim
+        self.rank = max(1, int(cfg.get("rank", 64)))
+        self.detach_inputs = bool(cfg.get("detach_inputs", True))
+        self.detach_targets = bool(cfg.get("detach_targets", True))
+        self.seed_scale = float(cfg.get("seed_scale", 1.0))
+        self.norm_scale_min = float(cfg.get("norm_scale_min", 0.05))
+        self.norm_scale_max = float(cfg.get("norm_scale_max", 20.0))
+        self.residual_mode = bool(cfg.get("residual_mode", True))
+        self.delta_scale_max = float(cfg.get("delta_scale_max", 1.0))
+        self.summary_loss_weight = float(cfg.get("summary_loss_weight", 0.35))
+        self.improvement_loss_weight = float(cfg.get("improvement_loss_weight", 0.20))
+        self.improvement_margin = float(cfg.get("improvement_margin", 0.0))
+        pair_count = max(0, n_layers - 1) if self.enabled else 0
+        self.down = [nn.Linear(dim, self.rank, bias=False) for _ in range(pair_count)]
+        self.up = [nn.Linear(self.rank, dim, bias=False) for _ in range(pair_count)]
+        init_delta = float(cfg.get("delta_scale_init", 0.10))
+        self.delta_scale = mx.full((max(1, pair_count),), init_delta, dtype=mx.float32)
+
+    @staticmethod
+    def _rms(x: mx.array) -> mx.array:
+        return mx.sqrt(mx.mean(mx.square(x.astype(mx.float32))) + 1e-6)
+
+    def normalize_to(self, x: mx.array, target: mx.array) -> mx.array:
+        scale = self._rms(target) / (self._rms(x) + 1e-6)
+        scale = mx.clip(scale, self.norm_scale_min, self.norm_scale_max)
+        return x.astype(mx.float32) * scale.astype(mx.float32)
+
+    def shifted_upper(self, upper: mx.array) -> tuple[mx.array, float]:
+        """Return upper[t-1] aligned to upper[t], with a zero cold first token."""
+        if upper.ndim <= 1:
+            return mx.zeros_like(upper), 0.0
+        if upper.ndim == 2:
+            if upper.shape[0] <= 1:
+                return mx.zeros_like(upper), 0.0
+            first = mx.zeros_like(upper[:1])
+            shifted = mx.concatenate([first, upper[:-1]], axis=0)
+            return shifted, float(upper.shape[0] - 1) / float(upper.shape[0])
+        if upper.ndim == 3:
+            if upper.shape[1] <= 1:
+                return mx.zeros_like(upper), 0.0
+            first = mx.zeros_like(upper[:, :1, :])
+            shifted = mx.concatenate([first, upper[:, :-1, :]], axis=1)
+            return shifted, float(upper.shape[1] - 1) / float(upper.shape[1])
+        return mx.zeros_like(upper), 0.0
+
+    def causal_valid_mask(self, upper: mx.array) -> mx.array:
+        """Mask positions backed by a real previous upper token."""
+        if upper.ndim <= 1:
+            return mx.zeros_like(upper.astype(mx.float32))
+        if upper.ndim == 2:
+            mask = mx.ones((upper.shape[0], 1), dtype=mx.float32)
+            if upper.shape[0] > 0:
+                mask = mx.concatenate([mx.zeros((1, 1), dtype=mx.float32), mask[1:]], axis=0)
+            return mask
+        if upper.ndim == 3:
+            mask = mx.ones((upper.shape[0], upper.shape[1], 1), dtype=mx.float32)
+            if upper.shape[1] > 0:
+                mask = mx.concatenate([mx.zeros((upper.shape[0], 1, 1), dtype=mx.float32), mask[:, 1:, :]], axis=1)
+            return mask
+        return mx.zeros_like(upper.astype(mx.float32))
+
+    def __call__(
+        self,
+        layer_idx: int,
+        upper_causal: mx.array,
+        lower_target: mx.array | None = None,
+        raw_seed: mx.array | None = None,
+    ) -> mx.array:
+        x = upper_causal.astype(mx.float32)
+        if self.detach_inputs:
+            x = mx.stop_gradient(x)
+        delta = self.up[layer_idx](self.down[layer_idx](x)).astype(mx.float32)
+        if self.residual_mode:
+            if raw_seed is None:
+                raw_seed = x
+            scale = mx.clip(self.delta_scale[layer_idx].astype(mx.float32), -self.delta_scale_max, self.delta_scale_max)
+            mapped = raw_seed.astype(mx.float32) + scale * delta
+        else:
+            mapped = delta
+        if lower_target is not None:
+            mapped = self.normalize_to(mapped, lower_target.astype(mx.float32))
+        return (self.seed_scale * mapped).astype(upper_causal.dtype)
 
 
 # ─── RNN Forward Ops (pure functions, use Module weights) ───────────
@@ -287,6 +380,21 @@ class ASTLModel(nn.Module):
         ]
         self.ln_out = nn.LayerNorm(self.n_embd)
         self.head = nn.Linear(self.n_embd, self.vocab_size, bias=False)
+        pc_cfg = config.get("predictive_coding", {}) or {}
+        self.pc_adapter = CausalPCAdapter(
+            self.n_layer,
+            self.n_embd,
+            pc_cfg.get("causal_adapter", {}),
+        )
+        self._pc_adapter = self.pc_adapter
+        self._pc_adapter_states: list[mx.array | None] = [None] * self.n_layer
+        self._pc_adapter_loss_terms: list[mx.array] = []
+        self._pc_adapter_hidden_loss_terms: list[mx.array] = []
+        self._pc_adapter_summary_loss_terms: list[mx.array] = []
+        self._pc_adapter_improvement_loss_terms: list[mx.array] = []
+        self._pc_adapter_learned_errors: list[mx.array] = []
+        self._pc_adapter_raw_errors: list[mx.array] = []
+        self._pc_adapter_valid: list[mx.array] = []
 
         # ─── Non-trainable (ALIF, E/I, Gate, Tracker) ───
         alif_kw = config.get("alif_kwargs", {
@@ -551,7 +659,14 @@ class ASTLModel(nn.Module):
         gate_kw = config.get("gate_kwargs", {"threshold": 0.05, "max_passes": 4})
         self._gate = ThalamicGate(**gate_kw)
         self._tracker = ISALTracker(
-            n_layers=self.n_layer, dim=self.n_embd
+            n_layers=self.n_layer,
+            dim=self.n_embd,
+            tcd_config=config.get("tcd_map", {}),
+        )
+        self._pc = PredictiveCodingController(
+            n_layers=self.n_layer,
+            dim=self.n_embd,
+            config=pc_cfg,
         )
 
         # RNN state
@@ -579,7 +694,7 @@ class ASTLModel(nn.Module):
             return [float(v) for v in value]
         raise TypeError("Expected float or list for layer-wise value")
 
-    def reset_state(self) -> None:
+    def reset_state(self, *, reset_predictive_coding: bool = True) -> None:
         """Reset all stateful components for new sequence."""
         self._state = init_rnn_state(self.n_layer, self.n_embd, dtype=self.head.weight.dtype)
         for alif in self._alif_att + self._alif_ffn:
@@ -590,8 +705,32 @@ class ASTLModel(nn.Module):
         self._firing_reg_terms = []
         self._firing_reg_low_terms = []
         self._firing_reg_high_terms = []
+        self._reset_pc_adapter_forward_terms()
         self._gate.reset_metrics()
         self._tracker.reset_metrics()
+        if reset_predictive_coding:
+            self._pc.reset_state()
+        else:
+            self._pc.reset_sequence_state(preserve_controls=True, preserve_slow=True)
+
+    def reset_for_training_chunk(self, *, preserve_predictive_slow: bool = True) -> None:
+        """Reset sequence state for a new random chunk while keeping slow PC evidence."""
+        self._state = init_rnn_state(self.n_layer, self.n_embd, dtype=self.head.weight.dtype)
+        for alif in self._alif_att + self._alif_ffn:
+            alif.reset_state()
+        for local in self._local_att + self._local_ffn:
+            if local is not None:
+                local.reset_state()
+        self._firing_reg_terms = []
+        self._firing_reg_low_terms = []
+        self._firing_reg_high_terms = []
+        self._reset_pc_adapter_forward_terms()
+        self._gate.reset_metrics()
+        self._tracker.reset_metrics()
+        self._pc.reset_sequence_state(
+            preserve_controls=False,
+            preserve_slow=preserve_predictive_slow,
+        )
 
     def eval_and_detach_state(self) -> None:
         """
@@ -611,6 +750,11 @@ class ASTLModel(nn.Module):
         for local in self._local_att + self._local_ffn:
             if local is not None and local.trace is not None:
                 all_states.append(local.trace)
+            if local is not None and local.inhibition_trace is not None:
+                all_states.append(local.inhibition_trace)
+            if local is not None and local.fatigue_trace is not None:
+                all_states.append(local.fatigue_trace)
+        all_states.extend(self._pc.tensors())
                 
         if all_states:
             mx.eval(*all_states)
@@ -626,6 +770,71 @@ class ASTLModel(nn.Module):
         for local in self._local_att + self._local_ffn:
             if local is not None and local.trace is not None:
                 local.trace = mx.stop_gradient(local.trace)
+            if local is not None and local.inhibition_trace is not None:
+                local.inhibition_trace = mx.stop_gradient(local.inhibition_trace)
+            if local is not None and local.fatigue_trace is not None:
+                local.fatigue_trace = mx.stop_gradient(local.fatigue_trace)
+        self._pc.detach_state()
+
+    def get_runtime_state(self, *, include_predictive_coding: bool = True) -> dict:
+        """Snapshot short-lived runtime state for speculative inference probes."""
+        local_state = []
+        for local in self._local_att + self._local_ffn:
+            if local is None:
+                local_state.append(None)
+            else:
+                local_state.append(
+                    {
+                        "trace": local.trace,
+                        "inhibition_trace": local.inhibition_trace,
+                        "fatigue_trace": local.fatigue_trace,
+                        "last_offset_max": local.last_offset_max,
+                        "last_offset_mean": local.last_offset_mean,
+                        "last_trace_mean": local.last_trace_mean,
+                        "last_trace_max": local.last_trace_max,
+                        "last_inhibition_trace_max": local.last_inhibition_trace_max,
+                        "last_fatigue_trace_max": local.last_fatigue_trace_max,
+                        "last_exc_rate_max": local.last_exc_rate_max,
+                        "last_inh_rate_max": local.last_inh_rate_max,
+                    }
+                )
+        state = {
+            "rnn_state": list(self._state) if self._state is not None else None,
+            "alif": [alif.get_state_dict() for alif in self._alif_att + self._alif_ffn],
+            "local": local_state,
+            "firing_reg_terms": list(self._firing_reg_terms),
+            "firing_reg_low_terms": list(self._firing_reg_low_terms),
+            "firing_reg_high_terms": list(self._firing_reg_high_terms),
+        }
+        if include_predictive_coding:
+            state["predictive_coding"] = self._pc.runtime_state()
+        return state
+
+    def load_runtime_state(self, state: dict, *, include_predictive_coding: bool = True) -> None:
+        """Restore short-lived runtime state saved by get_runtime_state()."""
+        rnn_state = state.get("rnn_state")
+        self._state = list(rnn_state) if rnn_state is not None else None
+        for alif, alif_state in zip(self._alif_att + self._alif_ffn, state.get("alif", [])):
+            alif.set_state_dict(alif_state)
+        for local, local_state in zip(self._local_att + self._local_ffn, state.get("local", [])):
+            if local is None or local_state is None:
+                continue
+            local.trace = local_state.get("trace")
+            local.inhibition_trace = local_state.get("inhibition_trace")
+            local.fatigue_trace = local_state.get("fatigue_trace")
+            local.last_offset_max = local_state.get("last_offset_max", 0.0)
+            local.last_offset_mean = local_state.get("last_offset_mean", 0.0)
+            local.last_trace_mean = local_state.get("last_trace_mean", 0.0)
+            local.last_trace_max = local_state.get("last_trace_max", 0.0)
+            local.last_inhibition_trace_max = local_state.get("last_inhibition_trace_max", 0.0)
+            local.last_fatigue_trace_max = local_state.get("last_fatigue_trace_max", 0.0)
+            local.last_exc_rate_max = local_state.get("last_exc_rate_max", 0.0)
+            local.last_inh_rate_max = local_state.get("last_inh_rate_max", 0.0)
+        self._firing_reg_terms = list(state.get("firing_reg_terms", []))
+        self._firing_reg_low_terms = list(state.get("firing_reg_low_terms", []))
+        self._firing_reg_high_terms = list(state.get("firing_reg_high_terms", []))
+        if include_predictive_coding and "predictive_coding" in state:
+            self._pc.load_runtime_state(state["predictive_coding"])
 
     def set_homeostatic_offsets(
         self,
@@ -669,6 +878,20 @@ class ASTLModel(nn.Module):
     ) -> tuple[mx.array, mx.array]:
         local = self._local_for(layer_idx, component)
         threshold_offset = local.threshold_offset_for(current) if local is not None else None
+        tcd_bias = self._tracker.threshold_bias(layer_idx, component)
+        if tcd_bias is not None:
+            threshold_offset = (
+                tcd_bias.astype(mx.float32)
+                if threshold_offset is None
+                else threshold_offset + tcd_bias.astype(threshold_offset.dtype)
+            )
+        pc_bias = self._pc.threshold_bias(layer_idx, component)
+        if pc_bias is not None:
+            threshold_offset = (
+                pc_bias.astype(mx.float32)
+                if threshold_offset is None
+                else threshold_offset + pc_bias.astype(threshold_offset.dtype)
+            )
         spike = alif(current, threshold_offset=threshold_offset)
         self._record_firing_regularization(spike, layer_idx, component)
         signed = self._ei_mask.signed_with_ceiling(
@@ -676,9 +899,21 @@ class ASTLModel(nn.Module):
             gain=self._gain_for(component),
             active_ceiling=self._ceiling_for(layer_idx, component),
         )
+        tcd_scale = self._tracker.residual_scale(layer_idx, component)
+        if tcd_scale is not None:
+            signed = signed * tcd_scale.astype(signed.dtype)
+        pc_scale = self._pc.residual_scale(layer_idx, component)
+        if pc_scale is not None:
+            signed = signed * pc_scale.astype(signed.dtype)
         if local is not None:
             signed = local.apply_and_update(signed, spike)
         return signed, spike
+
+    def _apply_pc_hidden_correction(self, layer_idx: int, x: mx.array) -> mx.array:
+        correction = self._pc.hidden_correction(layer_idx)
+        if correction is None:
+            return x
+        return x + correction.astype(x.dtype)
 
     def _record_firing_regularization(self, spike: mx.array, layer_idx: int, component: str) -> None:
         if not self.firing_reg_enabled or self.firing_reg_weight <= 0.0:
@@ -721,6 +956,129 @@ class ASTLModel(nn.Module):
         )
         return low, high
 
+    def _reset_pc_adapter_forward_terms(self) -> None:
+        self._pc_adapter_states = [None] * self.n_layer
+        self._pc_adapter_loss_terms = []
+        self._pc_adapter_hidden_loss_terms = []
+        self._pc_adapter_summary_loss_terms = []
+        self._pc_adapter_improvement_loss_terms = []
+        self._pc_adapter_learned_errors = []
+        self._pc_adapter_raw_errors = []
+        self._pc_adapter_valid = []
+
+    @staticmethod
+    def _pc_rms(x: mx.array) -> mx.array:
+        return mx.sqrt(mx.mean(mx.square(x.astype(mx.float32))) + 1e-6)
+
+    @staticmethod
+    def _masked_pc_rms(x: mx.array, mask: mx.array) -> mx.array:
+        x32 = x.astype(mx.float32)
+        m = mask.astype(mx.float32)
+        return mx.sqrt(mx.sum(mx.square(x32) * m) / (mx.sum(m) * x32.shape[-1] + 1e-6) + 1e-6)
+
+    def _prepare_pc_adapter_predictions(self) -> None:
+        """Build learned causal seeds and adapter loss terms for the just-run forward."""
+        if not self._pc_adapter.enabled:
+            return
+        states = self._pc_adapter_states
+        if any(state is None for state in states):
+            return
+        for layer_idx in range(self.n_layer - 1):
+            lower = states[layer_idx]
+            upper = states[layer_idx + 1]
+            if lower is None or upper is None or lower.shape != upper.shape:
+                continue
+            upper_causal, valid_fraction = self._pc_adapter.shifted_upper(upper)
+            if valid_fraction <= 0.0:
+                continue
+            lower_target = mx.stop_gradient(lower) if self._pc_adapter.detach_targets else lower
+            lower_f32 = lower_target.astype(mx.float32)
+            raw_seed = self._pc_adapter.normalize_to(upper_causal.astype(mx.float32), lower_f32)
+            mapped = self._pc_adapter(layer_idx, upper_causal, lower_target=lower_target, raw_seed=raw_seed)
+            mapped_f32 = mapped.astype(mx.float32)
+            valid_mask = self._pc_adapter.causal_valid_mask(upper)
+            cur_rms = self._masked_pc_rms(lower_f32, valid_mask)
+            learned_err = self._masked_pc_rms(lower_f32 - mapped_f32, valid_mask) / (cur_rms + 1e-6)
+            raw_err = self._masked_pc_rms(lower_f32 - raw_seed.astype(mx.float32), valid_mask) / (cur_rms + 1e-6)
+            hidden_loss = (
+                mx.sum(mx.square(lower_f32 - mapped_f32) * valid_mask)
+                / (mx.sum(valid_mask) * lower_f32.shape[-1] + 1e-6)
+                / (mx.sum(mx.square(lower_f32) * valid_mask) / (mx.sum(valid_mask) * lower_f32.shape[-1] + 1e-6) + 1e-6)
+            )
+            lower_summary = self._pc.summarize_layer_state(lower_f32)
+            mapped_summary = self._pc.summarize_layer_state(mapped_f32)
+            summary_rms = self._pc_rms(lower_summary)
+            summary_loss = mx.mean(mx.square(lower_summary - mapped_summary)) / (mx.square(summary_rms) + 1e-6)
+            improvement_loss = mx.maximum(
+                learned_err - raw_err + self._pc_adapter.improvement_margin,
+                mx.array(0.0, dtype=mx.float32),
+            )
+            loss = (
+                hidden_loss
+                + self._pc_adapter.summary_loss_weight * summary_loss
+                + self._pc_adapter.improvement_loss_weight * improvement_loss
+            )
+            sampled_valid = self._pc_adapter_sampled_valid_fraction(upper, valid_fraction)
+            self._pc.set_causal_topdown_seed(
+                layer_idx,
+                self._pc.summarize_layer_state(mapped),
+                valid_fraction=sampled_valid,
+                source="learned_causal_topdown",
+            )
+            self._pc_adapter_loss_terms.append(loss.astype(mx.float32))
+            self._pc_adapter_hidden_loss_terms.append(hidden_loss.astype(mx.float32))
+            self._pc_adapter_summary_loss_terms.append(summary_loss.astype(mx.float32))
+            self._pc_adapter_improvement_loss_terms.append(improvement_loss.astype(mx.float32))
+            self._pc_adapter_learned_errors.append(mx.stop_gradient(learned_err.astype(mx.float32)))
+            self._pc_adapter_raw_errors.append(mx.stop_gradient(raw_err.astype(mx.float32)))
+            self._pc_adapter_valid.append(mx.array(sampled_valid, dtype=mx.float32))
+
+    def _pc_adapter_sampled_valid_fraction(self, upper: mx.array, full_valid: float) -> float:
+        if upper.ndim != 2 or upper.shape[0] <= 1:
+            return float(full_valid)
+        sample_count = min(max(1, self._pc.config.sequence_samples), upper.shape[0])
+        if sample_count <= 1:
+            return 1.0
+        if sample_count == 2:
+            indices = [0, upper.shape[0] - 1]
+        else:
+            denom = max(1, sample_count - 1)
+            indices = [round(i * (upper.shape[0] - 1) / denom) for i in range(sample_count)]
+        valid = sum(1 for idx in indices if idx > 0)
+        return float(valid) / float(sample_count)
+
+    def predictive_coding_adapter_loss(self) -> mx.array:
+        if not self._pc_adapter_loss_terms:
+            return mx.array(0.0, dtype=mx.float32)
+        return mx.mean(mx.stack(self._pc_adapter_loss_terms))
+
+    def get_predictive_coding_adapter_stats(self) -> dict[str, float]:
+        def _mean(xs: list[mx.array]) -> float:
+            if not xs:
+                return 0.0
+            vals = []
+            for x in xs:
+                mx.eval(x)
+                vals.append(float(x.item()))
+            return sum(vals) / max(1, len(vals))
+
+        learned = _mean(self._pc_adapter_learned_errors)
+        raw = _mean(self._pc_adapter_raw_errors)
+        improvement = (raw - learned) / max(abs(raw), 1e-6) if raw > 0.0 else 0.0
+        return {
+            "enabled": float(bool(self._pc_adapter.enabled)),
+            "rank": float(self._pc_adapter.rank),
+            "loss": _mean(self._pc_adapter_loss_terms),
+            "hidden_loss": _mean(self._pc_adapter_hidden_loss_terms),
+            "summary_loss": _mean(self._pc_adapter_summary_loss_terms),
+            "improvement_loss": _mean(self._pc_adapter_improvement_loss_terms),
+            "learned_error": learned,
+            "raw_error": raw,
+            "improvement": improvement,
+            "beats_raw": 1.0 if learned <= raw and raw > 0.0 else 0.0,
+            "valid_fraction": _mean(self._pc_adapter_valid),
+        }
+
     def _alif_ei_sequence(
         self,
         alif: ALIFNeuron,
@@ -749,8 +1107,12 @@ class ASTLModel(nn.Module):
         stats = {
             "att_offset_max": 0.0,
             "ffn_offset_max": 0.0,
+            "att_offset_mean": 0.0,
+            "ffn_offset_mean": 0.0,
             "att_trace_max": 0.0,
             "ffn_trace_max": 0.0,
+            "att_trace_mean": 0.0,
+            "ffn_trace_mean": 0.0,
             "att_inhibition_trace_max": 0.0,
             "ffn_inhibition_trace_max": 0.0,
             "att_fatigue_trace_max": 0.0,
@@ -762,7 +1124,9 @@ class ASTLModel(nn.Module):
         }
         for component, locals_ in (("att", self._local_att), ("ffn", self._local_ffn)):
             offset_key = f"{component}_offset_max"
+            offset_mean_key = f"{component}_offset_mean"
             trace_key = f"{component}_trace_max"
+            trace_mean_key = f"{component}_trace_mean"
             inhibition_trace_key = f"{component}_inhibition_trace_max"
             fatigue_trace_key = f"{component}_fatigue_trace_max"
             exc_rate_key = f"{component}_exc_rate_max"
@@ -771,7 +1135,9 @@ class ASTLModel(nn.Module):
                 if local is None:
                     continue
                 stats[offset_key] = max(stats[offset_key], _as_float(local.last_offset_max))
+                stats[offset_mean_key] = max(stats[offset_mean_key], _as_float(local.last_offset_mean))
                 stats[trace_key] = max(stats[trace_key], _as_float(local.last_trace_max))
+                stats[trace_mean_key] = max(stats[trace_mean_key], _as_float(local.last_trace_mean))
                 stats[inhibition_trace_key] = max(
                     stats[inhibition_trace_key],
                     _as_float(local.last_inhibition_trace_max),
@@ -783,6 +1149,144 @@ class ASTLModel(nn.Module):
                 stats[exc_rate_key] = max(stats[exc_rate_key], _as_float(local.last_exc_rate_max))
                 stats[inh_rate_key] = max(stats[inh_rate_key], _as_float(local.last_inh_rate_max))
         return stats
+
+    def get_tcd_stats(self) -> dict[str, float]:
+        """Return dynamic TCD map diagnostics."""
+        return self._tracker.get_tcd_stats()
+
+    def get_predictive_coding_stats(self) -> dict[str, float | str]:
+        """Return predictive-coding diagnostics."""
+        return self._pc.stats()
+
+    def get_predictive_coding_runtime_state(self) -> dict:
+        """Snapshot short-lived PC state for eval restore."""
+        return self._pc.runtime_state()
+
+    def load_predictive_coding_runtime_state(self, state: dict) -> None:
+        """Restore short-lived PC state after eval."""
+        self._pc.load_runtime_state(state)
+
+    def set_predictive_hidden_correction(
+        self,
+        *,
+        enabled: bool | None = None,
+        gain: float | None = None,
+        cap: float | None = None,
+    ) -> None:
+        """Adjust PC hidden-correction runtime knobs."""
+        self._pc.set_hidden_correction_runtime(enabled=enabled, gain=gain, cap=cap)
+
+    def set_predictive_bootstrap_control(
+        self,
+        *,
+        enabled: bool | None = None,
+        strength: float | None = None,
+        error_ceiling: float | None = None,
+    ) -> None:
+        """Adjust tiny learned-causal bootstrap control trials at runtime."""
+        self._pc.set_bootstrap_control_runtime(
+            enabled=enabled,
+            strength=strength,
+            error_ceiling=error_ceiling,
+        )
+
+    def set_predictive_tcd_mix(self, mix: float) -> None:
+        """Adjust how strongly TCD hints participate in PC prediction."""
+        self._pc.set_tcd_prediction_mix(mix)
+
+    def set_predictive_coding_mode(self, mode: str, warmup_steps: int | None = None) -> None:
+        """Switch PC mode for generation/smoke tests without touching weights."""
+        self._pc.set_mode(mode, warmup_steps=warmup_steps)
+
+    def get_predictive_coding_warmup_steps(self) -> int:
+        """Return current PC control warmup."""
+        return int(self._pc.config.warmup_steps)
+
+    def observe_predictive_token_feedback(
+        self,
+        *,
+        repeat_score: float = 0.0,
+        artifact_score: float = 0.0,
+        entropy: float | None = None,
+        margin: float | None = None,
+    ) -> None:
+        """Feed output-level attractor pressure into the PC controller."""
+        self._pc.observe_token_feedback(
+            repeat_score=repeat_score,
+            artifact_score=artifact_score,
+            entropy=entropy,
+            margin=margin,
+        )
+
+    def apply_outcome_credit(
+        self,
+        valence: float,
+        component_valence: dict[tuple[int, str], float] | None = None,
+        *,
+        target_valence: float | None = None,
+        free_valence: float | None = None,
+        artifact_valence: float | None = None,
+        generic_valence: float | None = None,
+        allow_positive: bool = True,
+    ) -> dict[str, float]:
+        """Apply output outcome credit to the latest TCD eligibility edges."""
+        return self._tracker.apply_outcome_credit(
+            valence,
+            component_valence=component_valence,
+            target_valence=target_valence,
+            free_valence=free_valence,
+            artifact_valence=artifact_valence,
+            generic_valence=generic_valence,
+            allow_positive=allow_positive,
+        )
+
+    def get_component_eligibility_count(
+        self,
+        component_valence: dict[tuple[int, str], float] | None,
+    ) -> int:
+        """Return current TCD component eligibility matches for PC credit audit."""
+        return self._tracker.component_eligibility_count(component_valence)
+
+    def get_predictive_coding_layer_errors(self) -> list[float]:
+        """Return PC prediction errors per layer for component-local credit."""
+        return self._pc.layer_errors()
+
+    def get_predictive_coding_valid_fraction(self) -> float:
+        """Return the fraction of PC predictions backed by real temporal context."""
+        return self._pc.valid_prediction_fraction()
+
+    def get_predictive_coding_layer_progress(self) -> list[float]:
+        """Return capped relative PC error improvement per layer."""
+        return self._pc.layer_progress()
+
+    def get_predictive_coding_layer_sources(self) -> list[str]:
+        """Return selected PC prediction source per layer for credit routing."""
+        return self._pc.layer_selected_sources()
+
+    def get_predictive_coding_confidence(self) -> float:
+        """Return mean verified PC prediction confidence from the latest forward."""
+        return float(self._pc.stats().get("confidence_mean", 0.0))
+
+    def get_predictive_coding_selected_error(self) -> float:
+        """Return mean selected PC prediction error from the latest forward."""
+        return float(self._pc.stats().get("error_mean", 0.0))
+
+    def get_predictive_coding_applied_control(self) -> float:
+        """Return mean non-neutral PC control applied at the latest forward start."""
+        return float(self._pc.stats().get("applied_control_mean", 0.0))
+
+    def get_tcd_state(self) -> dict:
+        """Return serializable TCD state for sidecar checkpoints."""
+        return self._tracker.get_tcd_state()
+
+    def load_tcd_state(self, state: dict) -> bool:
+        """Restore TCD state from a sidecar checkpoint."""
+        return self._tracker.load_tcd_state(state)
+
+    def _load_pc_prediction_hints(self) -> None:
+        """Feed TCD association/assembly hints into the next PC prediction."""
+        for layer_idx in range(self.n_layer):
+            self._pc.set_prediction_hint(layer_idx, self._tracker.prediction_hint(layer_idx))
 
     def _forward_block(self, x: mx.array, block_idx: int) -> mx.array:
         """Forward 1 token qua 1 block."""
@@ -828,6 +1332,9 @@ class ASTLModel(nn.Module):
 
         state[si + 0] = new_ffn_prev
         self._tracker.on_layer_spike(i, "ffn", self._alif_ffn[i])
+        x = self._apply_pc_hidden_correction(i, x)
+        self._pc.record_layer_state(i, x)
+        self._pc_adapter_states[i] = x
 
         return x
 
@@ -873,6 +1380,9 @@ class ASTLModel(nn.Module):
         x_seq = x_seq + ffn_out
 
         state[si + 0] = new_ffn_prev
+        x_seq = self._apply_pc_hidden_correction(i, x_seq)
+        self._pc.record_layer_state(i, x_seq)
+        self._pc_adapter_states[i] = x_seq
 
         return x_seq
 
@@ -890,6 +1400,9 @@ class ASTLModel(nn.Module):
         logits : mx.array, shape (vocab_size,)
         """
         self._tracker.begin_timestep()
+        self._load_pc_prediction_hints()
+        self._reset_pc_adapter_forward_terms()
+        self._pc.begin_forward()
         # Ép kiểu dữ liệu sang bfloat16 ngay sau Embedding để đi vào mạng SNN
         x = self.emb(token_id).astype(mx.bfloat16)
 
@@ -913,6 +1426,8 @@ class ASTLModel(nn.Module):
             # Dùng hết max_passes
             self._gate.record_pass_count(self._gate.max_passes)
 
+        self._prepare_pc_adapter_predictions()
+        self._pc.end_forward()
         self._tracker.end_timestep()
 
         logits = self.head(self.ln_out(x))
@@ -945,11 +1460,16 @@ class ASTLModel(nn.Module):
 
     def _forward_sequence(self, token_ids: mx.array) -> mx.array:
         """Sequence mode forward (ignores Thalamic Gate, standard 1-pass execution)."""
+        self._load_pc_prediction_hints()
+        self._reset_pc_adapter_forward_terms()
+        self._pc.begin_forward()
         x_seq = self.emb(token_ids).astype(mx.bfloat16)
             
         for block_idx in range(self.n_layer):
             x_seq = self._forward_block_sequence(x_seq, block_idx)
             
+        self._prepare_pc_adapter_predictions()
+        self._pc.end_forward()
         logits = self.head(self.ln_out(x_seq))
         return logits
 

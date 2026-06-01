@@ -15,6 +15,7 @@ import mlx.core as mx
 
 from spike_llm.isal.gab import GlobalActivationBitset
 from spike_llm.isal.dsl import DynamicSpikeList
+from spike_llm.isal.tcd_graph import TCDGraph, TCDGraphConfig
 from spike_llm.nn.alif import ALIFNeuron
 
 
@@ -37,6 +38,7 @@ class ISALTracker:
         n_layers: int = 6,
         dim: int = 6144,
         components_per_layer: int = 2,
+        tcd_config: dict | TCDGraphConfig | None = None,
     ) -> None:
         self.n_layers = n_layers
         self.dim = dim
@@ -50,6 +52,16 @@ class ISALTracker:
 
         # History: lưu DSL qua thời gian → Phase C TCD-Graph
         self.history: list[mx.array] = []
+        if isinstance(tcd_config, TCDGraphConfig):
+            self.tcd_config = tcd_config
+        else:
+            self.tcd_config = TCDGraphConfig.from_dict(tcd_config)
+        self.tcd_graph = TCDGraph(
+            n_layers=n_layers,
+            dim=dim,
+            components_per_layer=components_per_layer,
+            config=self.tcd_config,
+        )
 
         # Metrics tích lũy
         self._timestep_count: int = 0
@@ -63,6 +75,9 @@ class ISALTracker:
         self.current_step_stats: dict[int, dict[str, mx.array | None]] = {
             i: {"att": None, "ffn": None} for i in range(self.n_layers)
         }
+        self.current_step_profiles: dict[int, dict[str, mx.array | None]] = {
+            i: {"att": None, "ffn": None} for i in range(self.n_layers)
+        }
 
     def begin_timestep(self) -> None:
         """Gọi trước khi forward 1 token. Reset GAB + DSL."""
@@ -72,6 +87,9 @@ class ISALTracker:
     def reset_metrics(self) -> None:
         """Gọi khi bắt đầu một chuỗi (sequence) mới để dọn sạch hoàn toàn rác rưởi cũ."""
         self.history.clear()
+        # Keep the long-lived TCD graph and its control cache across chunks.
+        # reset_metrics() is called before every training sequence, so clearing
+        # TCD here would erase the map before it can guide the next chunk.
         self._timestep_count = 0
         self._sparsity_sum = 0.0
         self.gab.clear()
@@ -80,6 +98,9 @@ class ISALTracker:
             i: {"att": [], "ffn": []} for i in range(self.n_layers)
         }
         self.current_step_stats = {
+            i: {"att": None, "ffn": None} for i in range(self.n_layers)
+        }
+        self.current_step_profiles = {
             i: {"att": None, "ffn": None} for i in range(self.n_layers)
         }
 
@@ -114,6 +135,9 @@ class ISALTracker:
         offset = self._compute_offset(layer_idx, component)
         self.gab.set_region(offset, spike_vector)
         self.dsl.add_from_spikes(offset, spike_vector)
+        detached = mx.stop_gradient(spike_vector)
+        self.current_step_stats[layer_idx][component] = mx.mean(detached)
+        self.current_step_profiles[layer_idx][component] = detached
 
     def end_timestep(self) -> None:
         """Gọi sau khi forward xong 1 token. Tính metrics + lưu history."""
@@ -154,9 +178,12 @@ class ISALTracker:
 
     def record_sequence_spikes(self, layer_idx: int, component: str, spike_seq: mx.array) -> None:
         """Lưu tỷ lệ kích hoạt trung bình tượng trưng của chuỗi xung (Không item() để hỗ trợ mx.compile)."""
-        self.current_step_stats[layer_idx][component] = mx.mean(mx.stop_gradient(spike_seq))
+        detached = mx.stop_gradient(spike_seq.astype(mx.float32))
+        self.current_step_stats[layer_idx][component] = mx.mean(detached)
+        axis = 0 if spike_seq.ndim == 2 else 1
+        self.current_step_profiles[layer_idx][component] = mx.mean(detached, axis=axis)
 
-    def commit_current_step(self) -> list[mx.array]:
+    def commit_current_step(self) -> tuple[list[mx.array], list[tuple[int, str, str]]]:
         """Tập hợp tất cả các tensor tượng trưng hiện tại của bước chạy để eval đồng bộ ngoài compiled graph."""
         tensors_to_eval = []
         keys = []
@@ -165,15 +192,38 @@ class ISALTracker:
                 tensor = self.current_step_stats[i][comp]
                 if tensor is not None:
                     tensors_to_eval.append(tensor)
-                    keys.append((i, comp))
+                    keys.append((i, comp, "rate"))
+                profile = self.current_step_profiles[i][comp]
+                if profile is not None:
+                    tensors_to_eval.append(profile)
+                    keys.append((i, comp, "profile"))
         return tensors_to_eval, keys
 
-    def append_evaluated_stats(self, evaluated_values: list[mx.array], keys: list[tuple[int, str]]) -> None:
+    def append_evaluated_stats(
+        self,
+        evaluated_values: list[mx.array],
+        keys: list[tuple[int, str] | tuple[int, str, str]],
+    ) -> None:
         """Đưa các giá trị đã qua eval vào history ở chế độ Eager Mode để hiển thị log."""
-        for (i, comp), t in zip(keys, evaluated_values):
-            self.sequence_stats[i][comp].append(t.item())
-            # Dọn sạch bộ nhớ tạm thời cho bước tiếp theo
-            self.current_step_stats[i][comp] = None
+        snapshot: dict[tuple[int, str], list[tuple[int, float]]] = {}
+        if self.tcd_graph.enabled:
+            self.tcd_graph.begin_recording_step()
+        for key, t in zip(keys, evaluated_values):
+            if len(key) == 2:
+                i, comp = key
+                kind = "rate"
+            else:
+                i, comp, kind = key
+            if kind == "rate":
+                self.sequence_stats[i][comp].append(t.item())
+                self.current_step_stats[i][comp] = None
+            elif kind == "profile":
+                events = self.tcd_graph.record_component_profile(i, comp, t)
+                if events:
+                    snapshot[(i, comp)] = events
+                self.current_step_profiles[i][comp] = None
+        if snapshot or self.tcd_graph.enabled:
+            self.tcd_graph.update_from_snapshot(snapshot)
 
     def get_layer_active_ratios(self) -> dict[int, dict[str, float]]:
         """Trả về tỷ lệ kích hoạt trung bình của từng block/phần từ khi reset tới giờ."""
@@ -184,3 +234,56 @@ class ISALTracker:
                 vals = self.sequence_stats[i][comp]
                 ratios[i][comp] = sum(vals) / len(vals) if vals else 0.0
         return ratios
+
+    def threshold_bias(self, layer_idx: int, component: str) -> mx.array | None:
+        """TCD map threshold bias for a layer/component, if enabled."""
+        return self.tcd_graph.threshold_bias(layer_idx, component)
+
+    def residual_scale(self, layer_idx: int, component: str) -> mx.array | None:
+        """TCD map residual scale for a layer/component, if enabled."""
+        return self.tcd_graph.residual_scale(layer_idx, component)
+
+    def prediction_hint(self, layer_idx: int) -> mx.array | None:
+        """TCD association/assembly hint for predictive coding."""
+        return self.tcd_graph.prediction_hint(layer_idx)
+
+    def apply_outcome_credit(
+        self,
+        valence: float,
+        component_valence: dict[tuple[int, str], float] | None = None,
+        *,
+        target_valence: float | None = None,
+        free_valence: float | None = None,
+        artifact_valence: float | None = None,
+        generic_valence: float | None = None,
+        allow_positive: bool = True,
+    ) -> dict[str, float]:
+        """Apply outcome valence to the latest TCD eligibility edges."""
+        return self.tcd_graph.apply_outcome_credit(
+            valence,
+            component_valence=component_valence,
+            target_valence=target_valence,
+            free_valence=free_valence,
+            artifact_valence=artifact_valence,
+            generic_valence=generic_valence,
+            allow_positive=allow_positive,
+        )
+
+    def component_eligibility_count(
+        self,
+        component_valence: dict[tuple[int, str], float] | None,
+    ) -> int:
+        """Return current TCD component eligibility matches for PC credit audit."""
+        return self.tcd_graph.component_eligibility_count(component_valence)
+
+    def get_tcd_stats(self) -> dict[str, float]:
+        """Return compact TCD map diagnostics."""
+        return self.tcd_graph.stats()
+
+    def get_tcd_state(self) -> dict:
+        """Return serializable long-lived TCD graph state."""
+        return self.tcd_graph.state_dict()
+
+    def load_tcd_state(self, state: dict) -> bool:
+        """Restore TCD graph state; returns False if incompatible."""
+        return self.tcd_graph.load_state_dict(state)

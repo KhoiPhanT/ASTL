@@ -1,0 +1,354 @@
+# ASTL D6144 — Phase B/C bridge: verified PC/SSE credit v3.3.1.
+# PC control and progress credit require verified prediction evidence.
+
+model:
+  n_layer: 6
+  n_embd: 6144
+  ffn_ratio: 4
+  ctx_len: 256
+  vocab_size: 50277
+  alif_kwargs:
+    tau: 2.0
+    tau_rho: 70.0
+    v_threshold_base_att: [0.13, 0.13, 0.16, 0.17, 0.19, 0.20]
+    v_threshold_base_ffn: [0.18, 0.19, 0.20, 0.21, 0.22, 0.24]
+    beta_adapt_att: [0.30, 0.30, 0.36, 0.40, 0.46, 0.50]
+    beta_adapt_ffn: [0.42, 0.44, 0.46, 0.50, 0.55, 0.60]
+    refractory_steps_att: 1
+    refractory_steps_ffn: 2
+  spike_gain_att: 0.42
+  spike_gain_ffn: 0.28
+  inhibition_ceiling_att: [0.16, 0.17, 0.18, 0.18, 0.16, 0.15]
+  inhibition_ceiling_ffn: [0.20, 0.22, 0.22, 0.20, 0.17, 0.16]
+  local_inhibition:
+    enabled: true
+    ei_aware: true
+    group_size: 32
+    target_att_by_layer: [0.14, 0.15, 0.16, 0.16, 0.15, 0.14]
+    target_ffn_by_layer: [0.17, 0.19, 0.19, 0.17, 0.15, 0.14]
+    trace_decay_att: 0.80
+    trace_decay_ffn: 0.82
+    inhibitory_trace_decay_att: 0.58
+    inhibitory_trace_decay_ffn: 0.62
+    fatigue_trace_decay_att: 0.84
+    fatigue_trace_decay_ffn: 0.86
+    inhibitory_recruitment_gain_att: 0.9
+    inhibitory_recruitment_gain_ffn: 0.8
+    fatigue_gain_att: 0.55
+    fatigue_gain_ffn: 0.45
+    fatigue_target_multiplier: 1.20
+    threshold_gain_att_by_layer: [1.2, 1.35, 1.5, 1.5, 1.65, 1.75]
+    threshold_gain_ffn_by_layer: [1.05, 1.2, 1.3, 1.35, 1.5, 1.5]
+    max_threshold_offset_att: 0.30
+    max_threshold_offset_ffn: 0.28
+    residual_scale_gain_att: 4.2
+    residual_scale_gain_ffn: 3.8
+    residual_floor_att: 0.45
+    residual_floor_ffn: 0.42
+  tcd_map:
+    enabled: true
+    tau: 3
+    top_k_per_post: 64
+    max_events_per_component: 384
+    event_selection_top_fraction: 0.75
+    width_expansion_enabled: true
+    column_size: 128
+    usage_decay: 0.985
+    column_usage_decay: 0.985
+    specialist_quota_fraction: 0.50
+    cold_quota_fraction: 0.25
+    association_quota_fraction: 0.15
+    exploration_quota_fraction: 0.10
+    cold_column_threshold: 0.03
+    hot_column_threshold: 0.35
+    specialist_rate_threshold: 0.12
+    specialist_assoc_threshold: 0.35
+    fatigue_specialist_discount: 0.70
+    max_fatigue_penalty: 0.08
+    max_novelty_bonus: 0.06
+    max_specialist_bonus: 0.10
+    max_hot_column_penalty: 0.04
+    expansion_threshold_bias_cap: 0.06
+    target_column_coverage: 0.65
+    dynamic_assemblies_enabled: true
+    assembly_size_target: 64
+    min_assemblies_per_component: 48
+    target_assemblies_per_component: 72
+    max_assemblies_per_component: 128
+    max_memberships_per_neuron: 4
+    max_active_assemblies_per_component: 4
+    assembly_member_cap_multiplier: 1.5
+    assembly_match_threshold: 0.24
+    assembly_create_overlap_threshold: 0.34
+    assembly_merge_threshold: 0.72
+    assembly_split_gini_threshold: 0.65
+    assembly_decay: 0.995
+    membership_decay: 0.996
+    assembly_min_strength: 0.04
+    assembly_drive_gain: 0.22
+    assembly_control_gain: 0.10
+    min_event_rate: 0.003
+    cofire_lr: 0.020
+    temporal_lr: 0.035
+    edge_decay: 0.995
+    fatigue_decay: 0.94
+    inhibition_decay: 0.82
+    inhibition_recruitment: 0.45
+    edge_control_gain: 0.12
+    association_drive_gain: 0.35
+    max_association_relief: 0.10
+    residual_boost_gain: 0.18
+    residual_ceiling: 1.06
+    outcome_credit_enabled: true
+    positive_credit_gain: 0.08
+    anti_credit_gain: 0.04
+    target_credit_gain: 0.060
+    pc_progress_credit_gain: 0.035
+    artifact_negative_gain: 0.055
+    generic_negative_gain: 0.025
+    pc_error_credit_gain: 0.060
+    max_credit_delta_per_step: 0.015
+    credit_ema_decay: 0.92
+    valence_clip: 1.0
+    prediction_hint_gain: 0.75
+    min_edge_strength: 0.0001
+    threshold_gain: 0.35
+    max_threshold_bias: 0.18
+    residual_gain: 1.5
+    residual_floor: 0.70
+    control_dtype: bfloat16
+    storage_backend: compact
+  predictive_coding:
+    enabled: true
+    mode: control
+    warmup_steps: 20
+    state_dtype: bfloat16
+    control_dtype: bfloat16
+    error_dtype: float32
+    ema_decay: 0.90
+    temporal_mix: 0.55
+    topdown_mix: 0.30
+    tcd_prediction_mix: 0.15
+    error_low: 0.20
+    error_good: 0.45
+    error_high: 0.85
+    control_gain: 0.10
+    threshold_relief_cap: 0.025
+    threshold_bias_cap: 0.035
+    residual_boost_cap: 0.030
+    residual_damp_cap: 0.080
+    loop_guard_damp_cap: 0.040
+    min_scale: 0.94
+    max_scale: 1.04
+    layer_weights: [0.75, 0.90, 1.00, 1.00, 0.85, 0.00]
+    component_gain_att: 1.00
+    component_gain_ffn: 0.65
+    vector_control: true
+    vector_error_center: 0.80
+    vector_threshold_bias_cap: 0.080
+    vector_threshold_relief_cap: 0.025
+    vector_residual_damp_cap: 0.080
+    vector_residual_boost_cap: 0.035
+    vector_smooth: 0.80
+    token_feedback_gain_att: 0.090
+    token_feedback_gain_ffn: 0.040
+    token_feedback_decay: 0.88
+    token_feedback_cap: 0.050
+    sequence_samples: 8
+    progress_cap: 0.25
+    control_confidence_floor: 0.25
+    control_error_ceiling: 0.95
+  output_guard:
+    enabled: true
+    min_tokens_before_guard: 8
+    recent_window: 48
+    ngram_size: 3
+    repeated_ngram_penalty: 1.40
+    repeated_token_penalty: 0.25
+    artifact_token_penalty: 1.80
+    artifact_sequence_penalty: 2.20
+    max_total_penalty: 3.00
+  output_regularization:
+    enabled: true
+    # GPT-2 ids: "=" 28, "@" 31, "-" 12, " =" 796, " @" 2488, "==" 855, "===" 18604.
+    # The weights are deliberately small: they only nudge competitive artifact
+    # logits below the true target, rather than banning valid WikiText tokens.
+    artifact_token_ids: [28, 31, 12, 796, 2488, 855, 18604]
+    # Frequent GPT-2 tokens are only treated as generic attractors when they win
+    # top-1 incorrectly and target evidence is poor.
+    generic_token_ids: [11, 13, 257, 262, 284, 286, 287, 290]
+    artifact_logit_penalty_weight: 0.0045
+    repeat_unlikelihood_weight: 0.010
+    margin: 0.15
+    pc_feedback_enabled: true
+    pc_feedback_gain: 0.75
+    pressure_denominator: 2.0
+    outcome_credit:
+      enabled: true
+      margin_scale: 4.0
+      surprise_scale: 8.0
+      attractor_weight: 0.70
+      task_weight: 0.65
+      attractor_component_weight: 0.25
+      pc_weight: 0.24
+      pc_error_credit_gain: 0.060
+      pc_good_error: 0.32
+      pc_high_error: 0.72
+      pc_low_error: 0.12
+      pc_negative_gain_multiplier: 1.6
+      pc_positive_requires_target_gate: true
+      pc_attractor_negative_threshold: 0.285
+      pc_repeat_negative_threshold: 0.11
+      pc_margin_negative_threshold: -3.25
+      pc_confidence_positive_floor: 0.33
+      pc_attractor_positive_ceiling: 0.265
+      pc_margin_positive_floor: -3.0
+      symbol_negative_gain: 0.050
+      target_rank_bad_threshold: 0.20
+      target_bad_margin_threshold: -3.0
+      pc_progress_credit_enabled: true
+      pc_negative_credit_enabled: false
+      pc_credit_confidence_floor: 0.25
+      pc_progress_error_ceiling: 0.95
+      pc_progress_floor: 0.008
+      pc_progress_strong: 0.060
+      pc_progress_credit_gain: 0.035
+      pc_progress_max_error: 1.10
+      pc_progress_artifact_pressure_ceiling: 0.32
+      pc_progress_generic_pressure_ceiling: 0.35
+      target_confidence_floor: 0.30
+      target_confidence_good: 0.55
+      target_attractor_gate: 0.55
+      target_margin_gate: -5.0
+      target_surprise_gate: 0.85
+      target_surprise_damp: 0.50
+  firing_regularization:
+    enabled: true
+    weight: 0.9
+    low_weight: 0.08
+    high_weight: 1.5
+    component_weight_att: 1.0
+    component_weight_ffn: 1.0
+    ideal_att_by_layer: [0.13, 0.14, 0.15, 0.15, 0.14, 0.13]
+    ideal_ffn_by_layer: [0.15, 0.16, 0.16, 0.15, 0.13, 0.12]
+    min_att_by_layer: [0.07, 0.07, 0.08, 0.08, 0.07, 0.07]
+    min_ffn_by_layer: [0.08, 0.08, 0.08, 0.08, 0.07, 0.07]
+    max_att_by_layer: [0.20, 0.21, 0.21, 0.21, 0.20, 0.20]
+    max_ffn_by_layer: [0.20, 0.20, 0.20, 0.19, 0.18, 0.18]
+  ei_ratio: 0.2
+
+teacher:
+  weights: sandbox/weights/SpikeGPT-216M.pth
+  n_layer: 18
+  n_embd: 768
+
+distill:
+  alpha: 0.0
+  temperature: 1.8
+
+train:
+  optimizer: adafactor
+  seed: 33033
+  param_dtype: bfloat16
+  batch_size: 1
+  tbptt_chunk: auto
+  max_steps: 10700
+  lr_peak: 3.0e-4
+  lr: 3.0e-4
+  schedule: bio_curriculum
+  scale_parameter: false
+  eval_every: 100
+  reset_predictive_coding_for_eval: false
+  save_every: 0
+  resume: true
+  resume_tag: best
+  resume_checkpoint_dir: artifacts/checkpoints/astl_pc_sse_v31/
+  reset_best_on_resume: true
+  clip_grad_norm: 1.0
+  checkpoint_dir: artifacts/checkpoints/astl_pc_sse_v33/
+  pc_ablation:
+    enabled: true
+    max_chunks: 64
+    auto_observe_on_regression: true
+    regression_threshold: 0.010
+    patience: 2
+  checkpoint_policy:
+    save_latest: false
+    save_best: true
+    save_final_latest: false
+    save_diagnostic: false
+    save_tcd_state: true
+    load_tcd_state: true
+    tcd_state_tags: ["best"]
+    prune_replaced_best: true
+  curriculum:
+    sigmoid_k: 9.0
+    phase1_peak_fraction: 0.35
+    phase2_floor_fraction: 0.20
+    phase2_peak_fraction: 0.70
+    phase3_start_fraction: 0.18
+    final_lr: 3.0e-6
+    lr_window:
+      enabled: true
+      start_step: 10300
+      end_step: 10700
+      start_lr: 2.4e-6
+      end_lr: 1.7e-6
+  homeostasis:
+    target_att: 0.14
+    target_ffn: 0.15
+    target_att_by_layer: [0.13, 0.14, 0.15, 0.15, 0.14, 0.13]
+    target_ffn_by_layer: [0.15, 0.16, 0.16, 0.15, 0.13, 0.12]
+    warning_att_by_layer: [0.18, 0.19, 0.20, 0.20, 0.19, 0.18]
+    warning_ffn_by_layer: [0.19, 0.20, 0.20, 0.19, 0.18, 0.18]
+    damping_att_by_layer: [0.22, 0.23, 0.24, 0.24, 0.23, 0.22]
+    damping_ffn_by_layer: [0.22, 0.23, 0.23, 0.22, 0.21, 0.20]
+    emergency_att_by_layer: [0.27, 0.27, 0.27, 0.27, 0.26, 0.26]
+    emergency_ffn_by_layer: [0.27, 0.27, 0.27, 0.27, 0.26, 0.26]
+    warning: 0.05
+    damping: 0.07
+    emergency: 0.10
+    deep_ffn_damping: 0.20
+    deep_ffn_emergency: 0.23
+    deep_ffn_hard_stop: 0.27
+    global_warning: 0.16
+    global_emergency: 0.23
+    overheat: 0.24
+    overheat_lr_multiplier: 0.10
+    ema_decay: 0.85
+    growth_warning: 0.025
+    growth_damping: 0.05
+    growth_damping_rate: 0.20
+    hard_stop_repeats: 10
+    cooldown_on_emergency: 8
+    cooldown_lr_multiplier: 0.10
+    offset_gain: 1.4
+    offset_decay: 0.985
+    max_offset: 0.45
+
+data:
+  tokenizer: gpt2
+  train_mix:
+    - name: wikitext103
+      weight: 1.0
+      dataset: wikitext
+      config: wikitext-103-raw-v1
+      split: train
+      text_field: text
+      max_chunks_by_ctx:
+        64: 30000
+        128: 30000
+        256: 30000
+  eval_sets:
+    - name: wikitext103_val
+      dataset: wikitext
+      config: wikitext-103-raw-v1
+      split: validation
+      text_field: text
+      max_chunks: 200
+    - name: wikitext103_test_probe
+      dataset: wikitext
+      config: wikitext-103-raw-v1
+      split: test
+      text_field: text
+      max_chunks: 100

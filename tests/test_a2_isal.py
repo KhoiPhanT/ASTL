@@ -19,7 +19,12 @@ def test_no_numpy_imports():
     import sys
 
     # Reload để kiểm tra clean
-    for mod_name in ["spike_llm.isal.gab", "spike_llm.isal.dsl", "spike_llm.isal.tracker"]:
+    for mod_name in [
+        "spike_llm.isal.gab",
+        "spike_llm.isal.dsl",
+        "spike_llm.isal.tracker",
+        "spike_llm.isal.tcd_graph",
+    ]:
         if mod_name in sys.modules:
             importlib.reload(sys.modules[mod_name])
         else:
@@ -27,9 +32,9 @@ def test_no_numpy_imports():
 
     # Kiểm tra source code không import numpy
     import inspect
-    from spike_llm.isal import gab, dsl, tracker
+    from spike_llm.isal import gab, dsl, tracker, tcd_graph
 
-    for module in [gab, dsl, tracker]:
+    for module in [gab, dsl, tracker, tcd_graph]:
         source = inspect.getsource(module)
         assert "import numpy" not in source, \
             f"{module.__name__} chứa 'import numpy' — VI PHẠM ràng buộc MLX native!"
@@ -287,22 +292,464 @@ def test_tracker_sparsity_metrics():
 
 
 def test_tracker_history():
-    """Tracker lưu history cho TCD-Graph."""
+    """Legacy DSL history stays bounded/disabled; TCD owns temporal history."""
     from spike_llm.isal.tracker import ISALTracker
     from spike_llm.nn.alif import ALIFNeuron
 
     dim = 8
-    tracker = ISALTracker(n_layers=1, dim=dim)
+    tracker = ISALTracker(
+        n_layers=1,
+        dim=dim,
+        tcd_config={"enabled": True, "min_event_rate": 0.01, "max_events_per_component": 4},
+    )
 
-    for step in range(3):
+    for _ in range(3):
         tracker.begin_timestep()
         alif = ALIFNeuron(v_threshold_base=0.01)
         alif(mx.ones((dim,)) * 3.0)
         tracker.on_layer_spike(0, "att", alif)
         tracker.end_timestep()
 
-    assert len(tracker.history) == 3, f"History phải có 3 entries, got {len(tracker.history)}"
+    assert len(tracker.history) == 0
     print("✅ test_tracker_history PASSED")
+
+
+def test_tcd_graph_temporal_edges_and_bf16_control():
+    """TCD map tạo cạnh trước/sau và xuất control BF16 bounded."""
+    from spike_llm.isal.tcd_graph import TCDGraph, TCDGraphConfig
+
+    graph = TCDGraph(
+        n_layers=1,
+        dim=8,
+        config=TCDGraphConfig(
+            enabled=True,
+            tau=2,
+            top_k_per_post=2,
+            max_events_per_component=4,
+            min_event_rate=0.01,
+            control_dtype="bfloat16",
+        ),
+    )
+    first = {(0, "att"): [(0, 1.0), (1, 0.8)]}
+    second = {(0, "att"): [(2, 0.9), (3, 0.7)]}
+    graph.update_from_snapshot(first)
+    graph.update_from_snapshot(second)
+
+    stats = graph.stats()
+    bias = graph.threshold_bias(0, "att")
+    scale = graph.residual_scale(0, "att")
+    mx.eval(bias, scale)
+
+    assert stats["edges"] > 0
+    assert stats["edge_strength_max"] > 0.0
+    assert stats["edge_strength_mean"] > 0.0
+    assert "association_drive_max" in stats
+    assert bias.dtype == mx.bfloat16
+    assert scale.dtype == mx.bfloat16
+    assert float(mx.max(bias.astype(mx.float32)).item()) >= 0.0
+    assert float(mx.min(scale.astype(mx.float32)).item()) <= 1.0
+    print("✅ test_tcd_graph_temporal_edges_and_bf16_control PASSED")
+
+
+def test_tcd_graph_association_drive_primes_related_neurons():
+    """Một phần assembly active phải hạ nhẹ ngưỡng neuron liên quan."""
+    from spike_llm.isal.tcd_graph import TCDGraph, TCDGraphConfig
+
+    graph = TCDGraph(
+        n_layers=1,
+        dim=8,
+        config=TCDGraphConfig(
+            enabled=True,
+            tau=2,
+            top_k_per_post=4,
+            min_event_rate=0.01,
+            cofire_lr=0.5,
+            temporal_lr=0.5,
+            fatigue_decay=0.0,
+            inhibition_recruitment=0.0,
+            association_drive_gain=0.5,
+            max_association_relief=0.1,
+            residual_boost_gain=0.2,
+            residual_ceiling=1.1,
+            control_dtype="bfloat16",
+        ),
+    )
+    graph.update_from_snapshot({(0, "att"): [(0, 1.0), (2, 1.0)]})
+    graph.update_from_snapshot({(0, "att"): [(0, 1.0)]})
+
+    bias = graph.threshold_bias(0, "att").astype(mx.float32)
+    scale = graph.residual_scale(0, "att").astype(mx.float32)
+    mx.eval(bias, scale)
+    stats = graph.stats()
+
+    assert stats["association_drive_max"] > 0.0
+    assert float(bias[2].item()) < 0.0
+    assert float(scale[2].item()) > 1.0
+    print("✅ test_tcd_graph_association_drive_primes_related_neurons PASSED")
+
+
+def test_tcd_graph_event_cap_uses_top_and_width_diversity():
+    """Cap TCD phải giữ neuron mạnh và vẫn rải mẫu theo chiều rộng."""
+    from spike_llm.isal.tcd_graph import TCDGraph, TCDGraphConfig
+
+    graph = TCDGraph(
+        n_layers=1,
+        dim=16,
+        config=TCDGraphConfig(
+            enabled=True,
+            max_events_per_component=4,
+            event_selection_top_fraction=0.5,
+            min_event_rate=0.01,
+        ),
+    )
+    profile = mx.ones((16,), dtype=mx.float32) * 0.02
+    profile = profile.at[14].add(0.88)
+    profile = profile.at[15].add(0.78)
+
+    graph.begin_recording_step()
+    events = graph.record_component_profile(0, "att", profile)
+    local_ids = [gid for gid, _ in events]
+    stats = graph.stats()
+
+    assert len(events) == 4
+    assert 14 in local_ids and 15 in local_ids
+    assert local_ids != [0, 1, 2, 3]
+    assert stats["candidate_events"] == 16
+    assert stats["cap_hits"] == 1
+
+    graph.begin_recording_step()
+    assert graph.stats()["candidate_events"] == 0
+    assert graph.stats()["cap_hits"] == 0
+    print("✅ test_tcd_graph_event_cap_uses_top_and_width_diversity PASSED")
+
+
+def test_tcd_width_selection_preserves_fatigued_specialist_and_cold_columns():
+    """Neuron đúng chuyên môn vẫn được giữ, nhưng quota vẫn mở rộng sang cột lạnh."""
+    from spike_llm.isal.tcd_graph import TCDGraph, TCDGraphConfig
+
+    graph = TCDGraph(
+        n_layers=1,
+        dim=16,
+        config=TCDGraphConfig(
+            enabled=True,
+            max_events_per_component=4,
+            min_event_rate=0.01,
+            width_expansion_enabled=True,
+            column_size=4,
+            specialist_quota_fraction=0.50,
+            cold_quota_fraction=0.25,
+            association_quota_fraction=0.0,
+            exploration_quota_fraction=0.25,
+            cold_column_threshold=0.03,
+            hot_column_threshold=0.35,
+            specialist_rate_threshold=0.12,
+            max_fatigue_penalty=0.08,
+            max_novelty_bonus=0.06,
+            max_specialist_bonus=0.10,
+        ),
+    )
+    # Local 0 is a hot, fatigued specialist. Local 12 lives in a cold column.
+    graph._column_usage[(0, 0)] = 0.9
+    graph._fatigue[0] = 1.0
+    profile = mx.ones((16,), dtype=mx.float32) * 0.02
+    profile = profile.at[0].add(0.48)
+    profile = profile.at[12].add(0.03)
+
+    graph.begin_recording_step()
+    events = graph.record_component_profile(0, "att", profile)
+    local_ids = [gid for gid, _ in events]
+    stats = graph.stats()
+
+    assert len(events) == 4
+    assert 0 in local_ids
+    assert any(local_id >= 12 for local_id in local_ids)
+    assert stats["selected_specialist"] >= 1
+    assert stats["selected_cold"] >= 1
+    assert stats["fatigue_penalty_max"] < stats["specialist_bonus_max"]
+    assert stats["column_coverage"] > 0.0
+    print("✅ test_tcd_width_selection_preserves_fatigued_specialist_and_cold_columns PASSED")
+
+
+def test_tcd_width_expansion_caps_threshold_bias():
+    """Trong phase mở rộng, TCD không được tự dựng phanh threshold quá cao."""
+    from spike_llm.isal.tcd_graph import TCDGraph, TCDGraphConfig
+
+    graph = TCDGraph(
+        n_layers=1,
+        dim=4,
+        config=TCDGraphConfig(
+            enabled=True,
+            width_expansion_enabled=True,
+            expansion_threshold_bias_cap=0.06,
+            max_threshold_bias=0.18,
+            threshold_gain=1.0,
+            control_dtype="bfloat16",
+        ),
+    )
+    graph._fatigue[0] = 1.0
+    graph._inhibition[0] = 1.0
+    graph._refresh_control_cache()
+    bias = graph.threshold_bias(0, "att").astype(mx.float32)
+    mx.eval(bias)
+
+    assert float(mx.max(bias).item()) <= 0.061
+    print("✅ test_tcd_width_expansion_caps_threshold_bias PASSED")
+
+
+def test_tcd_dynamic_assemblies_overlap_and_prime_members():
+    """Dynamic assemblies must overlap across neurons and prime related inactive members."""
+    from spike_llm.isal.tcd_graph import TCDGraph, TCDGraphConfig
+
+    graph = TCDGraph(
+        n_layers=1,
+        dim=16,
+        config=TCDGraphConfig(
+            enabled=True,
+            dynamic_assemblies_enabled=True,
+            assembly_size_target=4,
+            max_assemblies_per_component=8,
+            max_memberships_per_neuron=4,
+            max_active_assemblies_per_component=2,
+            assembly_member_cap_multiplier=2.0,
+            assembly_match_threshold=0.05,
+            assembly_decay=0.99,
+            membership_decay=0.99,
+            assembly_drive_gain=0.8,
+            association_drive_gain=0.5,
+            max_association_relief=0.1,
+            inhibition_recruitment=0.0,
+            fatigue_decay=0.0,
+            control_dtype="bfloat16",
+        ),
+    )
+
+    graph.update_from_snapshot({(0, "att"): [(0, 1.0), (1, 1.0), (2, 1.0), (3, 1.0)]})
+    graph.update_from_snapshot({(0, "att"): [(4, 1.0), (5, 1.0), (6, 1.0), (7, 1.0)]})
+    graph.update_from_snapshot({(0, "att"): [(2, 1.0), (3, 1.0), (4, 1.0), (5, 1.0)]})
+
+    stats = graph.stats()
+    bias = graph.threshold_bias(0, "att").astype(mx.float32)
+    mx.eval(bias)
+
+    overlapping = [
+        gid
+        for gid, memberships in graph._neuron_memberships.items()
+        if len(memberships) > 1
+    ]
+    assert stats["assembly_count"] >= 2
+    assert stats["assembly_memberships"] > 0
+    assert stats["assembly_drive_max"] > 0.0
+    assert overlapping
+    assert float(bias[0].item()) < 0.0 or float(bias[6].item()) < 0.0
+    print("✅ test_tcd_dynamic_assemblies_overlap_and_prime_members PASSED")
+
+
+def test_tcd_dynamic_assemblies_create_on_weak_overlap_and_keep_floor():
+    """Weak overlap must allocate a new dynamic region instead of over-merging."""
+    from spike_llm.isal.tcd_graph import TCDGraph, TCDGraphConfig
+
+    graph = TCDGraph(
+        n_layers=1,
+        dim=16,
+        config=TCDGraphConfig(
+            enabled=True,
+            dynamic_assemblies_enabled=True,
+            assembly_size_target=4,
+            min_assemblies_per_component=2,
+            target_assemblies_per_component=3,
+            max_assemblies_per_component=8,
+            max_memberships_per_neuron=4,
+            max_active_assemblies_per_component=4,
+            assembly_member_cap_multiplier=1.5,
+            assembly_match_threshold=0.24,
+            assembly_create_overlap_threshold=0.34,
+            assembly_decay=0.995,
+            membership_decay=0.996,
+            assembly_min_strength=0.04,
+            assembly_drive_gain=0.22,
+            inhibition_recruitment=0.0,
+            fatigue_decay=0.0,
+            control_dtype="bfloat16",
+        ),
+    )
+
+    graph.update_from_snapshot({(0, "att"): [(0, 1.0), (1, 1.0), (2, 1.0), (3, 1.0)]})
+    graph.update_from_snapshot({(0, "att"): [(2, 1.0), (3, 1.0), (4, 1.0), (5, 1.0)]})
+    graph.update_from_snapshot({(0, "att"): [(4, 1.0), (5, 1.0), (6, 1.0), (7, 1.0)]})
+
+    stats = graph.stats()
+
+    assert stats["assembly_count"] >= 3
+    assert stats["assembly_created"] >= 1
+    assert stats["assembly_weak_new"] >= 1
+    assert stats["assembly_per_component_min"] >= 3
+    assert all(
+        len(assembly["members"]) <= 6
+        for assembly in graph._assemblies.values()
+    )
+    print("✅ test_tcd_dynamic_assemblies_create_on_weak_overlap_and_keep_floor PASSED")
+
+
+def test_tcd_compact_storage_matches_legacy_controls():
+    """Compact TCD storage must preserve edge stats and emitted controls."""
+    from spike_llm.isal.tcd_graph import TCDGraph, TCDGraphConfig
+
+    base_kwargs = dict(
+        enabled=True,
+        tau=2,
+        top_k_per_post=4,
+        min_event_rate=0.01,
+        max_events_per_component=6,
+        cofire_lr=0.4,
+        temporal_lr=0.3,
+        fatigue_decay=0.9,
+        inhibition_decay=0.8,
+        dynamic_assemblies_enabled=True,
+        assembly_size_target=4,
+        max_assemblies_per_component=8,
+        max_memberships_per_neuron=3,
+        assembly_match_threshold=0.1,
+        assembly_create_overlap_threshold=0.2,
+        assembly_drive_gain=0.5,
+        association_drive_gain=0.4,
+        max_association_relief=0.1,
+        control_dtype="bfloat16",
+    )
+    legacy = TCDGraph(n_layers=1, dim=16, config=TCDGraphConfig(**base_kwargs))
+    compact = TCDGraph(
+        n_layers=1,
+        dim=16,
+        config=TCDGraphConfig(**base_kwargs, storage_backend="compact"),
+    )
+    snapshots = [
+        {(0, "att"): [(0, 1.0), (1, 0.8), (2, 0.7), (3, 0.6)]},
+        {(0, "att"): [(2, 0.9), (3, 0.8), (4, 0.7), (5, 0.6)]},
+        {(0, "att"): [(4, 0.9), (5, 0.8), (8, 0.7), (9, 0.6)]},
+    ]
+    for snapshot in snapshots:
+        legacy.update_from_snapshot(snapshot)
+        compact.update_from_snapshot(snapshot)
+
+    legacy_stats = legacy.stats()
+    compact_stats = compact.stats()
+    legacy_bias = legacy.threshold_bias(0, "att").astype(mx.float32)
+    compact_bias = compact.threshold_bias(0, "att").astype(mx.float32)
+    legacy_scale = legacy.residual_scale(0, "att").astype(mx.float32)
+    compact_scale = compact.residual_scale(0, "att").astype(mx.float32)
+    mx.eval(legacy_bias, compact_bias, legacy_scale, compact_scale)
+
+    assert compact_stats["edges"] == legacy_stats["edges"]
+    assert abs(compact_stats["edge_strength_max"] - legacy_stats["edge_strength_max"]) < 1e-5
+    assert abs(compact_stats["edge_strength_mean"] - legacy_stats["edge_strength_mean"]) < 1e-5
+    assert abs(float(mx.max(mx.abs(legacy_bias - compact_bias)).item())) < 1e-3
+    assert abs(float(mx.max(mx.abs(legacy_scale - compact_scale)).item())) < 1e-3
+    assert compact_stats["tcd_store_mb"] > 0.0
+    print("✅ test_tcd_compact_storage_matches_legacy_controls PASSED")
+
+
+def test_tcd_state_roundtrip_restores_compact_graph():
+    """TCD state_dict/load_state_dict must preserve long-lived map state."""
+    from spike_llm.isal.tcd_graph import TCDGraph, TCDGraphConfig
+
+    cfg = TCDGraphConfig(
+        enabled=True,
+        tau=2,
+        top_k_per_post=4,
+        min_event_rate=0.01,
+        cofire_lr=0.4,
+        temporal_lr=0.3,
+        dynamic_assemblies_enabled=True,
+        assembly_size_target=4,
+        max_assemblies_per_component=8,
+        max_memberships_per_neuron=3,
+        assembly_match_threshold=0.1,
+        assembly_create_overlap_threshold=0.2,
+        assembly_drive_gain=0.5,
+        association_drive_gain=0.4,
+        max_association_relief=0.1,
+        storage_backend="compact",
+        control_dtype="bfloat16",
+    )
+    original = TCDGraph(n_layers=1, dim=16, config=cfg)
+    restored = TCDGraph(n_layers=1, dim=16, config=cfg)
+
+    snapshots = [
+        {(0, "att"): [(0, 1.0), (1, 0.8), (2, 0.7), (3, 0.6)]},
+        {(0, "att"): [(2, 0.9), (3, 0.8), (4, 0.7), (5, 0.6)]},
+        {(0, "att"): [(4, 0.9), (5, 0.8), (8, 0.7), (9, 0.6)]},
+    ]
+    for snapshot in snapshots:
+        original.update_from_snapshot(snapshot)
+
+    assert restored.load_state_dict(original.state_dict()) is True
+    original_stats = original.stats()
+    restored_stats = restored.stats()
+    original_bias = original.threshold_bias(0, "att").astype(mx.float32)
+    restored_bias = restored.threshold_bias(0, "att").astype(mx.float32)
+    original_scale = original.residual_scale(0, "att").astype(mx.float32)
+    restored_scale = restored.residual_scale(0, "att").astype(mx.float32)
+    mx.eval(original_bias, restored_bias, original_scale, restored_scale)
+
+    assert restored_stats["edges"] == original_stats["edges"]
+    assert restored_stats["assembly_count"] == original_stats["assembly_count"]
+    assert abs(restored_stats["edge_strength_mean"] - original_stats["edge_strength_mean"]) < 1e-5
+    assert abs(float(mx.max(mx.abs(original_bias - restored_bias)).item())) < 1e-3
+    assert abs(float(mx.max(mx.abs(original_scale - restored_scale)).item())) < 1e-3
+
+    mismatch = TCDGraph(n_layers=1, dim=16, config=TCDGraphConfig(enabled=True))
+    assert mismatch.load_state_dict(original.state_dict()) is False
+    print("✅ test_tcd_state_roundtrip_restores_compact_graph PASSED")
+
+
+def test_tcd_target_clamped_credit_splits_positive_and_free_negative():
+    """TCD outcome credit should allow target reinforcement alongside free pruning."""
+    from spike_llm.isal.tcd_graph import TCDGraph, TCDGraphConfig
+
+    cfg = TCDGraphConfig(
+        enabled=True,
+        tau=1,
+        top_k_per_post=8,
+        min_event_rate=0.01,
+        cofire_lr=0.5,
+        temporal_lr=0.5,
+        outcome_credit_enabled=True,
+        positive_credit_gain=0.10,
+        anti_credit_gain=0.05,
+        max_credit_delta_per_step=0.05,
+        dynamic_assemblies_enabled=False,
+        storage_backend="compact",
+    )
+    graph = TCDGraph(n_layers=1, dim=16, config=cfg)
+    graph.update_from_snapshot({(0, "att"): [(0, 1.0), (1, 0.8), (2, 0.6)]})
+    graph.update_from_snapshot({(0, "att"): [(1, 1.0), (2, 0.8), (3, 0.6)]})
+
+    before = graph.stats()["edge_strength_mean"]
+    result = graph.apply_outcome_credit(
+        -0.4,
+        target_valence=0.8,
+        free_valence=-0.4,
+        allow_positive=True,
+    )
+    after = graph.stats()["edge_strength_mean"]
+
+    assert result["target_positive"] > 0.0
+    assert result["free_negative"] > 0.0
+    assert result["target_delta_positive"] > 0.0
+    assert result["free_delta_negative"] > 0.0
+    assert graph.stats()["target_credit_gate"] == 1.0
+    assert after != before
+
+    graph.apply_outcome_credit(
+        -0.4,
+        target_valence=0.8,
+        free_valence=-0.4,
+        allow_positive=False,
+    )
+    stats = graph.stats()
+    assert stats["target_credit_positive"] == 0.0
+    assert stats["free_credit_negative"] > 0.0
+    assert stats["target_credit_gate"] == 0.0
+    print("✅ test_tcd_target_clamped_credit_splits_positive_and_free_negative PASSED")
 
 
 # ─── Runner ─────────────────────────────────────────────────────────────
@@ -335,6 +782,16 @@ if __name__ == "__main__":
     test_tracker_basic()
     test_tracker_sparsity_metrics()
     test_tracker_history()
+    test_tcd_graph_temporal_edges_and_bf16_control()
+    test_tcd_graph_association_drive_primes_related_neurons()
+    test_tcd_graph_event_cap_uses_top_and_width_diversity()
+    test_tcd_width_selection_preserves_fatigued_specialist_and_cold_columns()
+    test_tcd_width_expansion_caps_threshold_bias()
+    test_tcd_dynamic_assemblies_overlap_and_prime_members()
+    test_tcd_dynamic_assemblies_create_on_weak_overlap_and_keep_floor()
+    test_tcd_compact_storage_matches_legacy_controls()
+    test_tcd_state_roundtrip_restores_compact_graph()
+    test_tcd_target_clamped_credit_splits_positive_and_free_negative()
 
     print("=" * 60)
     print("ALL A2 TESTS PASSED ✅")
